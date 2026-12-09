@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HCIA-Datacom V2.0 (H12-811) 交叉验证真题刷题与知识平台</title>
+  <meta name="description" content="免费开源的华为 HCIA-Datacom V2.0 (H12-811) 刷题与备考工作台：覆盖 8 大官方考纲模块、138 道经多源交叉核验的 5 大题型（单选/多选/判断/填空/拖拽）、全真模拟考、错题收藏本、知识图谱、子网计算器与全网题源可信度审计报告。" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand" id="brandHome" role="button" tabindex="0">
+        <div class="brand-badge">H12-811</div>
+        <div class="brand-text">
+          <strong>HCIA-Datacom V2.0</strong>
+          <span>交叉验证刷题与知识工作台</span>
+        </div>
+      </div>
+
+      <nav class="main-nav" aria-label="主导航">
+        <button class="nav-btn active" data-tab="overview">总览</button>
+        <button class="nav-btn" data-tab="practice">题库刷题</button>
+        <button class="nav-btn" data-tab="exam">全真模考</button>
+        <button class="nav-btn" data-tab="review">错题/收藏 <span class="nav-pill" id="navWrongCount">0</span></button>
+        <button class="nav-btn" data-tab="knowledge">知识图谱 & 速查</button>
+        <button class="nav-btn" data-tab="audit">可信度审计</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button class="icon-btn" id="themeToggle" title="切换浅色/深色主题" aria-label="切换主题">
+          <span id="themeIcon">🌙</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ==================== 1. 总览 Dashboard ==================== -->
+    <section id="tab-overview" class="tab-panel active">
+      <div class="hero-card">
+        <div class="hero-content">
+          <div class="hero-pills">
+            <span class="pill pill-red">HCIA-Datacom V2.0 (2026现行)</span>
+            <span class="pill pill-blue">5大官方题型全覆盖</span>
+            <span class="pill pill-green">已剔除 V1.0 淘汰考点 & 修正全网勘误</span>
+          </div>
+          <h1>华为 HCIA 数通 (H12-811 V2.0) 免费刷题与知识平台</h1>
+          <p class="hero-desc">
+            严格对齐华为 2026 现行 V2.0 考纲（V1.0 已于 2026-06-30 下线）。本库经华为官方大纲、RFC 协议规范及多源公开题库交叉核验，剔除 MPLS/SR/IPSec/RIP 等旧考纲废题与缺图残题，补全<strong>云山 OS、数据中心 Spine-Leaf/VXLAN/PFC、Python Paramiko、NETCONF/RESTCONF</strong> 等 V2.0 全新考点，并提供真实考场<strong>填空与交互拖拽题</strong>。
+          </p>
+          <div class="hero-cta">
+            <button class="btn btn-primary" id="heroStartPractice">立即开始刷题</button>
+            <button class="btn btn-accent" id="heroStartExam">全真 60 题模拟考 (90分钟)</button>
+            <button class="btn btn-ghost" id="heroGoAudit">查看题源可信度与勘误报告</button>
+          </div>
+        </div>
+        <div class="hero-spec-box">
+          <div class="spec-title">官方考试规格 (H12-811 V2.0)</div>
+          <div class="spec-grid">
+            <div class="spec-item"><span>考试时长</span><strong>90 分钟</strong></div>
+            <div class="spec-item"><span>及格线</span><strong>600 / 1000</strong></div>
+            <div class="spec-item"><span>实考题量</span><strong>约 60 题</strong></div>
+            <div class="spec-item"><span>本库核验题量</span><strong id="specTotalQuestions">138 题</strong></div>
+          </div>
+          <div class="spec-types" id="heroTypeDistribution"></div>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">累计刷题进度</div>
+          <div class="kpi-value"><span id="kpiAttempted">0</span> <small id="kpiTotalSmall">/ 138</small></div>
+          <div class="progress-bar"><div class="progress-fill" id="kpiProgressFill"></div></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">总体答题正确率</div>
+          <div class="kpi-value" id="kpiAccuracy">--%</div>
+          <div class="kpi-sub" id="kpiCorrectSub">尚无作答记录</div>
+        </div>
+        <div class="kpi-card clickable" id="kpiWrongCard">
+          <div class="kpi-label">错题本待攻克</div>
+          <div class="kpi-value text-danger" id="kpiWrong">0</div>
+          <div class="kpi-sub">点击一键进入错题专刷 →</div>
+        </div>
+        <div class="kpi-card clickable" id="kpiBookmarkCard">
+          <div class="kpi-label">收藏夹精选</div>
+          <div class="kpi-value text-amber" id="kpiBookmarks">0</div>
+          <div class="kpi-sub">高频难题随时回顾 →</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">模拟考最高分</div>
+          <div class="kpi-value text-primary" id="kpiBestExam">--</div>
+          <div class="kpi-sub" id="kpiExamCount">尚未参加模拟考</div>
+        </div>
+      </div>
+
+      <div class="section-header">
+        <div>
+          <h2>八大官方考纲模块与掌握度</h2>
+          <p class="muted">按 H12-811 V2.0 官方考试权重划分，点击任意模块直接进入专项刷题</p>
+        </div>
+      </div>
+      <div class="module-grid" id="overviewModuleGrid"></div>
+    </section>
+
+    <!-- ==================== 2. 题库刷题 Practice ==================== -->
+    <section id="tab-practice" class="tab-panel">
+      <div class="filter-bar card">
+        <div class="filter-row">
+          <label class="filter-group">
+            <span>考纲模块</span>
+            <select id="filterModule">
+              <option value="ALL">全部 8 大模块</option>
+            </select>
+          </label>
+          <label class="filter-group">
+            <span>官方题型</span>
+            <select id="filterType">
+              <option value="ALL">全部题型</option>
+              <option value="single">单选题</option>
+              <option value="multiple">多选题</option>
+              <option value="boolean">判断题</option>
+              <option value="fill">填空题</option>
+              <option value="drag">交互拖拽题</option>
+            </select>
+          </label>
+          <label class="filter-group">
+            <span>筛选标签</span>
+            <select id="filterTag">
+              <option value="ALL">全部题目</option>
+              <option value="UNANSWERED">仅看未做</option>
+              <option value="WRONG">仅看错题本</option>
+              <option value="BOOKMARK">仅看收藏夹</option>
+              <option value="V2NEW">仅看 V2.0 新增考点</option>
+              <option value="ERRATA">仅看全网勘误题</option>
+            </select>
+          </label>
+          <label class="filter-group filter-search">
+            <span>关键词检索</span>
+            <input type="text" id="filterKeyword" placeholder="搜索 OSPF / commit / VXLAN / Paramiko ..." />
+          </label>
+        </div>
+        <div class="filter-row filter-row-bottom">
+          <div class="mode-switches">
+            <label class="toggle-chip">
+              <input type="checkbox" id="toggleStudyMode" />
+              <span>背题模式（直显答案与解析）</span>
+            </label>
+            <label class="toggle-chip">
+              <input type="checkbox" id="toggleShuffle" />
+              <span>乱序出题</span>
+            </label>
+          </div>
+          <div class="filter-summary">
+            <span>当前队列：<strong id="practiceQueueCount">0</strong> 题</span>
+            <button class="btn btn-sm btn-ghost" id="btnResetFilters">重置筛选</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="practice-layout">
+        <div class="question-main">
+          <div id="practiceCardContainer" class="card question-card"></div>
+          <div class="practice-nav-bar">
+            <button class="btn btn-ghost" id="btnPrevQ">← 上一题</button>
+            <div class="shortcut-hint">快捷键：<kbd>←</kbd> <kbd>→</kbd> 切题 · <kbd>Enter</kbd> 提交 · <kbd>B</kbd> 收藏</div>
+            <button class="btn btn-primary" id="btnNextQ">下一题 →</button>
+          </div>
+        </div>
+
+        <aside class="question-sidebar card">
+          <div class="sidebar-head">
+            <h3>答题卡</h3>
+            <span class="muted" id="sheetProgressText">0 / 0</span>
+          </div>
+          <div class="sheet-legend">
+            <span><i class="dot dot-current"></i>当前</span>
+            <span><i class="dot dot-correct"></i>答对</span>
+            <span><i class="dot dot-wrong"></i>答错</span>
+            <span><i class="dot dot-none"></i>未做</span>
+          </div>
+          <div class="answer-sheet-grid" id="practiceAnswerSheet"></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================== 3. 全真模拟考 Mock Exam ==================== -->
+    <section id="tab-exam" class="tab-panel">
+      <!-- Exam Start Lobby -->
+      <div id="examLobby" class="exam-lobby">
+        <div class="card exam-hero">
+          <h2>HCIA-Datacom V2.0 (H12-811) 全真模拟考试</h2>
+          <p class="muted">严格模拟华为 Pearson VUE 机考规则：满分 1000 分，600 分及以上通过；多选题、填空题、拖拽题均须完全正确方得分。交卷后自动生成八大模块诊断报告，并将错题自动归入错题本。</p>
+          <div class="exam-mode-cards">
+            <div class="exam-mode-card">
+              <div class="badge badge-red">推荐 · 真实机考标准</div>
+              <h3>标准全真模考（60 题 / 90 分钟）</h3>
+              <ul class="mini-list">
+                <li>单选 22 题（15 分/题 = 330 分）</li>
+                <li>多选 19 题（20 分/题 = 380 分）</li>
+                <li>判断 10 题（10 分/题 = 100 分）</li>
+                <li>填空 6 题（15 分/题 = 90 分）</li>
+                <li>交互拖拽 3 题（33~34 分/题 = 100 分）</li>
+              </ul>
+              <button class="btn btn-primary btn-block" id="btnStartFullExam">开始 60 题全真模考</button>
+            </div>
+            <div class="exam-mode-card">
+              <div class="badge badge-blue">碎片时间自测</div>
+              <h3>快速冲刺模考（20 题 / 30 分钟）</h3>
+              <ul class="mini-list">
+                <li>单选 8 题（40 分/题 = 320 分）</li>
+                <li>多选 5 题（60 分/题 = 300 分）</li>
+                <li>判断 3 题（40 分/题 = 120 分）</li>
+                <li>填空 2 题（60 分/题 = 120 分）</li>
+                <li>交互拖拽 2 题（70 分/题 = 140 分）</li>
+              </ul>
+              <button class="btn btn-accent btn-block" id="btnStartQuickExam">开始 20 题快速模考</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="sidebar-head">
+            <h3>历史模拟考成绩单</h3>
+            <span class="muted" id="examHistoryCount">共 0 次记录</span>
+          </div>
+          <div id="examHistoryList" class="history-list"></div>
+        </div>
+      </div>
+
+      <!-- Exam Running Screen -->
+      <div id="examRunning" class="exam-running hidden">
+        <div class="exam-topbar card">
+          <div class="exam-meta">
+            <strong id="examRunningTitle">全真模拟考</strong>
+            <span class="muted" id="examAnsweredCounter">已答 0 / 60</span>
+          </div>
+          <div class="exam-timer" id="examTimer">90:00</div>
+          <div class="exam-actions">
+            <button class="btn btn-ghost btn-sm" id="btnExamFlag">🚩 标记疑难</button>
+            <button class="btn btn-danger btn-sm" id="btnExamSubmit">交卷评分</button>
+          </div>
+        </div>
+
+        <div class="practice-layout">
+          <div class="question-main">
+            <div id="examCardContainer" class="card question-card"></div>
+            <div class="practice-nav-bar">
+              <button class="btn btn-ghost" id="btnExamPrev">← 上一题</button>
+              <button class="btn btn-primary" id="btnExamNext">下一题 →</button>
+            </div>
+          </div>
+          <aside class="question-sidebar card">
+            <div class="sidebar-head">
+              <h3>考卷答题卡</h3>
+              <span class="muted" id="examFlagCounter">标记 0</span>
+            </div>
+            <div class="sheet-legend">
+              <span><i class="dot dot-current"></i>当前</span>
+              <span><i class="dot dot-done"></i>已答</span>
+              <span><i class="dot dot-flag"></i>标记</span>
+              <span><i class="dot dot-none"></i>未答</span>
+            </div>
+            <div class="answer-sheet-grid" id="examAnswerSheet"></div>
+          </aside>
+        </div>
+      </div>
+
+      <!-- Exam Result Report -->
+      <div id="examReport" class="exam-report hidden"></div>
+    </section>
+
+    <!-- ==================== 4. 错题本与收藏夹 Review ==================== -->
+    <section id="tab-review" class="tab-panel">
+      <div class="review-toolbar card">
+        <div class="subtabs">
+          <button class="subtab-btn active" data-review="wrong">错题本 (<span id="reviewWrongBadge">0</span>)</button>
+          <button class="subtab-btn" data-review="bookmarks">收藏夹 (<span id="reviewBookmarkBadge">0</span>)</button>
+          <button class="subtab-btn" data-review="backup">进度导入 / 导出</button>
+        </div>
+        <div class="review-actions" id="reviewActionButtons">
+          <button class="btn btn-primary btn-sm" id="btnPracticeReviewList">一键进入专刷模式</button>
+        </div>
+      </div>
+      <div id="reviewContent"></div>
+    </section>
+
+    <!-- ==================== 5. 知识图谱 & 速查表 Knowledge ==================== -->
+    <section id="tab-knowledge" class="tab-panel">
+      <div class="subtabs-bar card">
+        <div class="subtabs">
+          <button class="subtab-btn active" data-kview="modules">八大模块精讲与 CLI</button>
+          <button class="subtab-btn" data-kview="cheatsheets">考场高频速查表</button>
+          <button class="subtab-btn" data-kview="subnet">交互式子网 / 反掩码计算器</button>
+        </div>
+        <input type="text" id="knowledgeSearch" class="inline-search" placeholder="筛选知识点、命令、端口号..." />
+      </div>
+
+      <div id="kview-modules"></div>
+
+      <div id="kview-cheatsheets" class="hidden"></div>
+
+      <div id="kview-subnet" class="hidden">
+        <div class="card subnet-tool">
+          <h2>IPv4 子网划分与 ACL 反掩码实时计算器</h2>
+          <p class="muted">备考 M3（VLSM 子网计算）与 M4（ACL 通配符反掩码）利器：输入任意 IPv4 地址和前缀长度，即时拆解全部考场参数。</p>
+          <div class="subnet-inputs">
+            <label>
+              <span>IPv4 地址</span>
+              <input type="text" id="calcIp" value="192.168.10.37" placeholder="如 192.168.10.37" />
+            </label>
+            <label>
+              <span>前缀长度 (CIDR: /0 ~ /32)</span>
+              <input type="number" id="calcPrefix" min="0" max="32" value="26" />
+            </label>
+            <button class="btn btn-primary" id="btnCalcSubnet">立即计算</button>
+          </div>
+          <div class="quick-presets">
+            <span>常用考题示例：</span>
+            <button class="chip-btn" data-ip="192.168.10.37" data-prefix="26">192.168.10.37/26</button>
+            <button class="chip-btn" data-ip="172.16.10.32" data-prefix="27">172.16.10.32/27</button>
+            <button class="chip-btn" data-ip="10.24.2.5" data-prefix="22">10.24.2.5/22</button>
+            <button class="chip-btn" data-ip="192.168.1.1" data-prefix="30">192.168.1.1/30</button>
+          </div>
+          <div id="subnetResult" class="subnet-result"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 6. 可信度审计报告 Audit ==================== -->
+    <section id="tab-audit" class="tab-panel">
+      <div id="auditContainer"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div>
+        <strong>HCIA-Datacom V2.0 (H12-811) 免费开源备考工作台</strong> · 纯前端离线可用 · 所有进度保存在浏览器本地 <code>localStorage</code>
+      </div>
+      <div class="muted">
+        免责声明：本题库基于公开技术文档、RFC 标准与官方考纲重新整理并交叉核验，仅供个人学习与考前自测，严禁商业售卖。
+      </div>
+    </div>
+  </footer>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast" aria-live="polite"></div>
+
+  <script src="./data/credibility.js"></script>
+  <script src="./data/knowledge.js"></script>
+  <script src="./data/questions_part1.js"></script>
+  <script src="./data/questions_part2.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
