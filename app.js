@@ -58,6 +58,7 @@
   let selectedMatchCard = null; // For click-to-match interaction
   let reviewSubtab = "wrong";
   let knowledgeSubtab = "modules";
+  let lastKnowledgeReturn = null; // { fromTab, qid, isRecite }
 
   // Active Mock Exam state
   let activeExam = null; // { modeLabel, questions, points, answers, flagged, currentIndex, endTime, startedAt, timerId }
@@ -445,6 +446,237 @@
     });
   }
 
+  // ==================== Credibility & Knowledge Deep-Link Helpers ====================
+  function getQuestionCredibility(q) {
+    const basis = q.sourceTrust || "官方考纲与协议规范交叉核验";
+    if (q.errataNote) {
+      return { score: 97, grade: "S级", level: "s", label: "交叉勘误修正", basis };
+    }
+    const hasPublicBank = /(SPOTO|技术栈)/.test(basis);
+    const hasStd = /(RFC|IEEE|HedEx|华为教材|CIDR验算|V2\.0大纲|排障大纲)/.test(basis);
+    if (!hasPublicBank && /(华为云山OS官方文档|华为WLAN官方教材|华为HedEx|ExamHeist H12-811 V2\.0实题|V2\.0官方大纲\+|IEEE 802|RFC \d+|OSI参考模型)/.test(basis)) {
+      return { score: 98, grade: "S级", level: "s", label: "官方/标准权威核验", basis };
+    }
+    if (!hasPublicBank) {
+      return { score: 95, grade: "S级", level: "s", label: "官方考纲/教材核验", basis };
+    }
+    if (hasPublicBank && hasStd) {
+      return { score: 94, grade: "A级", level: "a", label: "真题+权威标准交叉核验", basis };
+    }
+    if (/双源核验/.test(basis)) {
+      return { score: 90, grade: "A-级", level: "a", label: "双源公开真题交叉核验", basis };
+    }
+    return { score: 85, grade: "B+级", level: "b", label: "往届真题V2.0过滤核验", basis };
+  }
+
+  function renderTrustBarHTML(q, { compact = false, allowAuditJump = true } = {}) {
+    const t = getQuestionCredibility(q);
+    return `
+      <div class="q-trust-bar trust-level-${t.level} ${compact ? "compact" : ""}" title="核验依据：${escapeHtml(t.basis)}">
+        <div class="q-trust-main">
+          <span class="q-trust-badge">🛡️ 可信度 ${t.score}% · ${t.grade}（${t.label}）</span>
+          <span class="q-trust-basis">依据：${escapeHtml(t.basis)}</span>
+        </div>
+        ${allowAuditJump ? `<button type="button" class="q-trust-link" data-action="goto-audit">审计口径 ↗</button>` : ""}
+      </div>
+    `;
+  }
+
+  function resolveTopicIndicesForQuestion(q) {
+    const mod = MODULE_MAP.get(q.module);
+    if (!mod || !Array.isArray(mod.keyTopics) || mod.keyTopics.length === 0) return [];
+    const text = `${q.stem} ${q.codeBlock || ""} ${q.explanation || ""}`.toLowerCase();
+    const picks = [];
+    const add = (idx) => {
+      if (idx >= 0 && idx < mod.keyTopics.length && !picks.includes(idx)) picks.push(idx);
+    };
+
+    if (q.module === "M1") {
+      if (/yunshan|云山|两阶段|commit|immediately|命令行|报错|save|startup|视图/.test(text)) add(3);
+      if (/arp|0x0806/.test(text)) add(2);
+      if (/tcp|udp|protocol|telnet|协议字段|三次握手/.test(text) && !/yunshan|云山/.test(text)) add(1);
+      if (picks.length === 0 || /osi|对等模型|首部长度|有效载荷|ping|路由器.*三层|目的 ip/.test(text)) add(0);
+    } else if (q.module === "M2") {
+      if (/eth-trunk|lacp|链路聚合/.test(text)) add(3);
+      if (/stp|rstp|bpdu|edge|边缘端口|根端口|alternate|backup|forward delay|max age|环路/.test(text)) add(2);
+      if (/vlan|trunk|access|hybrid|802\.1q|vid|pvid|单臂路由|dot1q/.test(text)) add(1);
+      if (picks.length === 0 || /mac|双工|光接口|黑洞|泛洪/.test(text)) add(0);
+    } else if (q.module === "M3") {
+      if (/ipv6|ospfv3|dhcpv6|slaac|被请求节点|ff02::/.test(text)) add(4);
+      if (/ospf(?!v3)|dr\b|bdr|hello|dead|lsu|lsack|dd 报文|router id|area 0|224\.0\.0\.|协议号.*89/.test(text)) add(3);
+      if (/dhcp(?!v6)|dora|169\.254|apipa|地址池/.test(text)) add(1);
+      if (/优先级|preference|静态路由|浮动路由|等价路由|ecmp|直连路由|最长掩码|display ip routing/.test(text)) add(2);
+      if (picks.length === 0 || /子网|vlsm|汇总|汇聚|私网|广播地址|cidr|\/2[0-9]/.test(text)) add(0);
+    } else if (q.module === "M4") {
+      if (/acl|反掩码|通配符|2000|3000|4000|rule.*deny/.test(text)) add(0);
+      if (/aaa|radius|认证|授权|计费/.test(text)) add(1);
+      if (/ftp|telnet|ssh|stelnet|端口.*22|端口.*21/.test(text)) add(2);
+      if (/nat|napt|easy ip|nat server/.test(text)) add(3);
+      if (picks.length === 0) add(0);
+    } else if (q.module === "M5") {
+      if (/pfc|802\.1qbb|反压|无损|rocev2/.test(text)) add(3);
+      if (/m-lag|堆叠|istack|css/.test(text)) add(2);
+      if (/智算|通算|大模型|并行训练/.test(text)) add(0);
+      if (picks.length === 0 || /dcn|spine-leaf|vxlan|vni|tor|leaf/.test(text)) add(1);
+    } else if (q.module === "M6") {
+      if (/wpa2|psk|aes|vap|安全模板|ssid模板/.test(text)) add(3);
+      if (/capwap|5246|5247|option 43|上线流程|发现/.test(text)) add(2);
+      if (/直接转发|隧道转发|旁挂|直连|fat ap|fit ap|瘦 ap/.test(text)) add(1);
+      if (picks.length === 0 || /wi-fi|802\.11|2\.4ghz|5ghz|信道/.test(text)) add(0);
+    } else if (q.module === "M7") {
+      if (/paramiko|python|telnetlib|sshclient|invoke_shell/.test(text)) add(1);
+      if (/排障|故障|分而治之|ping|tracert|无法.*通/.test(text)) add(2);
+      if (picks.length === 0 || /snmp|netconf|restconf|yang|nce|830/.test(text)) add(0);
+    } else if (q.module === "M8") {
+      if (/核心层|汇聚层|接入层|扁平二层|三层分层/.test(text)) add(0);
+      if (picks.length === 0 || /default-route-advertise|部署|规划|出口|dhcp/.test(text)) add(1);
+    }
+
+    if (picks.length === 0) add(0);
+    return picks.slice(0, 2);
+  }
+
+  function getRelatedKnowledgeLinks(q) {
+    const mod = MODULE_MAP.get(q.module);
+    const links = [];
+    const topicIndices = resolveTopicIndicesForQuestion(q);
+
+    if (mod) {
+      for (const idx of topicIndices) {
+        const topic = mod.keyTopics[idx];
+        links.push({
+          subtab: "modules",
+          targetId: `ktopic-${mod.id}-${idx}`,
+          label: `📘 ${topic.title}`,
+          primary: true
+        });
+      }
+      links.push({
+        subtab: "modules",
+        targetId: `kmodule-${mod.id}`,
+        label: `📂 ${mod.id} 整章精讲 & CLI`,
+        primary: false
+      });
+    }
+
+    const text = `${q.stem} ${q.codeBlock || ""} ${q.explanation || ""}`.toLowerCase();
+    if (/子网|vlsm|反掩码|通配符|路由汇总|精确汇总|广播地址|cidr/.test(text)) {
+      links.push({ subtab: "cheatsheets", targetId: "kcheat-subnetTable", label: "📋 子网/反掩码速查表", primary: false });
+      links.push({ subtab: "subnet", targetId: "kview-subnet", label: "🧮 打开子网计算器", primary: false });
+    }
+    if (/(路由|默认|静态|直连|ospf).{0,6}优先级|preference|浮动路由|直连路由|静态路由/.test(text)) {
+      links.push({ subtab: "cheatsheets", targetId: "kcheat-routePreferences", label: "📋 路由默认优先级表", primary: false });
+    }
+    if (/\b(access|trunk|hybrid)\b|pvid|untagged|tagged|802\.1q(?!bb)/.test(text)) {
+      links.push({ subtab: "cheatsheets", targetId: "kcheat-vlanPortRules", label: "📋 VLAN 接口收发帧铁律", primary: false });
+    }
+    if (/端口号|tcp\s*端口|udp\s*端口|协议号|protocol\s*字段|5246|5247|\b830\b|\b161\b|\b162\b|\b547\b|知名.{0,6}端口|0x0806/.test(text)) {
+      links.push({ subtab: "cheatsheets", targetId: "kcheat-portAndProto", label: "📋 端口号与协议号速查", primary: false });
+    }
+    return links;
+  }
+
+  function renderKnowledgeLinksHTML(q, { isRecite = false, fromTab = "practice" } = {}) {
+    const links = getRelatedKnowledgeLinks(q);
+    if (links.length === 0) return "";
+    return `
+      <div class="knowledge-links-box ${isRecite ? "recite-highlight" : ""}">
+        <div class="knowledge-links-title">
+          <span>🔗 ${isRecite ? "背题直达 · 跳转关联知识点精讲" : "关联知识点与考场速查直达"}</span>
+          <span class="muted" style="font-weight:500; font-size:0.76rem;">点击直跳对应考点，支持一键返回本题</span>
+        </div>
+        <div class="knowledge-links-row">
+          ${links.map(lk => `
+            <button type="button"
+              class="klink-btn ${lk.primary ? "" : "secondary"}"
+              data-kjump-subtab="${lk.subtab}"
+              data-kjump-target="${lk.targetId}"
+              data-kjump-qid="${q.id}"
+              data-kjump-from="${fromTab}"
+              data-kjump-recite="${isRecite ? "1" : "0"}">
+              ${escapeHtml(lk.label)} ↗
+            </button>
+          `).join("")}
+        </div>
+      </div>
+    `;
+  }
+
+  function jumpToKnowledge({ subtab, targetId, qid, fromTab, isRecite }) {
+    lastKnowledgeReturn = { fromTab: fromTab || "practice", qid, isRecite: Boolean(isRecite) };
+    knowledgeSubtab = subtab || "modules";
+    document.getElementById("knowledgeSearch").value = "";
+    document.querySelectorAll("[data-kview]").forEach(b => {
+      b.classList.toggle("active", b.dataset.kview === knowledgeSubtab);
+    });
+    switchTab("knowledge");
+
+    requestAnimationFrame(() => {
+      const targetEl = document.getElementById(targetId);
+      if (targetEl) {
+        targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+        targetEl.classList.remove("knowledge-highlight");
+        void targetEl.offsetWidth;
+        targetEl.classList.add("knowledge-highlight");
+        setTimeout(() => targetEl.classList.remove("knowledge-highlight"), 2800);
+      }
+    });
+  }
+
+  function renderKnowledgeReturnBanner() {
+    const banner = document.getElementById("knowledgeReturnBanner");
+    if (!banner) return;
+    if (!lastKnowledgeReturn || !lastKnowledgeReturn.qid) {
+      banner.classList.add("hidden");
+      banner.innerHTML = "";
+      return;
+    }
+    const { qid, fromTab, isRecite } = lastKnowledgeReturn;
+    const q = QUESTION_MAP.get(qid);
+    const modeLabel = isRecite ? "背题模式" : (fromTab === "review" ? "错题/收藏页" : fromTab === "exam" ? "模考诊断报告" : "刷题页");
+    banner.classList.remove("hidden");
+    banner.innerHTML = `
+      <div>
+        <strong>📍 当前由 ${escapeHtml(qid)}（${modeLabel}）跳转查看知识点</strong>
+        ${q ? `<span class="muted" style="margin-left:0.45rem;">${escapeHtml(q.stem.slice(0, 34))}${q.stem.length > 34 ? "…" : ""}</span>` : ""}
+      </div>
+      <div style="display:flex; gap:0.45rem; align-items:center;">
+        <button type="button" class="btn btn-primary btn-sm" id="btnReturnToQuestion">← 返回 ${escapeHtml(qid)} 继续${isRecite ? "背题" : "学习"}</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnDismissReturnBanner" title="关闭提示">×</button>
+      </div>
+    `;
+    document.getElementById("btnReturnToQuestion").addEventListener("click", () => {
+      const ret = lastKnowledgeReturn;
+      lastKnowledgeReturn = null;
+      if (ret.fromTab === "practice") {
+        const idx = practiceQueue.findIndex(item => item.id === ret.qid);
+        if (idx >= 0) practiceIndex = idx;
+      }
+      switchTab(ret.fromTab || "practice");
+    });
+    document.getElementById("btnDismissReturnBanner").addEventListener("click", () => {
+      lastKnowledgeReturn = null;
+      renderKnowledgeReturnBanner();
+    });
+  }
+
+  function bindAuxiliaryLinks(container) {
+    container.querySelectorAll('[data-action="goto-audit"]').forEach(btn => {
+      btn.addEventListener("click", () => switchTab("audit"));
+    });
+    container.querySelectorAll("[data-kjump-target]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        jumpToKnowledge({
+          subtab: btn.dataset.kjumpSubtab,
+          targetId: btn.dataset.kjumpTarget,
+          qid: btn.dataset.kjumpQid,
+          fromTab: btn.dataset.kjumpFrom,
+          isRecite: btn.dataset.kjumpRecite === "1"
+        });
+      });
+    });
+  }
+
   // ==================== Shared Question Card Renderer ====================
   function renderQuestionCardHTML(q, ctx) {
     const mod = MODULE_MAP.get(q.module);
@@ -472,6 +704,7 @@
       </div>
 
       <div class="q-stem">${formatText(q.stem)}</div>
+      ${renderTrustBarHTML(q, { compact: false, allowAuditJump: ctx.mode !== "exam" })}
     `;
 
     if (q.codeBlock) {
@@ -631,6 +864,7 @@
 
     // Explanation block
     if (ctx.showExplanation) {
+      const isReciteView = studyMode && !ctx.attempt && ctx.mode === "practice";
       const verdictClass = ctx.attempt ? (ctx.attempt.isCorrect ? "is-correct" : "is-wrong") : "";
       const verdictText = ctx.attempt
         ? (ctx.attempt.isCorrect ? "✅ 回答正确！" : "❌ 回答有误（已自动加入错题本）")
@@ -640,9 +874,7 @@
           <div class="exp-verdict">${verdictText}</div>
           <div class="exp-answer">参考标准答案：${escapeHtml(formatCorrectAnswer(q))}</div>
           <div class="exp-text">${formatText(q.explanation)}</div>
-          <div class="muted" style="margin-top:0.55rem; font-size:0.8rem;">
-            核验来源：${escapeHtml(q.sourceTrust || "官方考纲与协议规范交叉核验")}
-          </div>
+          ${renderKnowledgeLinksHTML(q, { isRecite: isReciteView, fromTab: "practice" })}
           ${q.errataNote ? `
             <div class="errata-banner">
               <strong>⚠️ 全网题库勘误提醒：</strong>${formatText(q.errataNote)}
@@ -656,6 +888,9 @@
   }
 
   function bindQuestionInteractions(container, q, handlers) {
+    // Credibility audit & Knowledge deep-link buttons (must work even when locked / in recite mode)
+    bindAuxiliaryLinks(container);
+
     // Copy code button
     const copyBtn = container.querySelector('[data-action="copy-code"]');
     if (copyBtn && q.codeBlock) {
@@ -1160,15 +1395,19 @@
                   </div>
                 </div>
                 <div style="font-weight:600;">${formatText(d.q.stem)}</div>
+                ${renderTrustBarHTML(d.q, { compact: true, allowAuditJump: true })}
                 ${d.q.codeBlock ? `<pre class="code-block" style="border-radius:8px;">${escapeHtml(d.q.codeBlock)}</pre>` : ""}
                 <div class="text-success" style="font-weight:700; font-family:var(--font-mono);">标准答案：${escapeHtml(formatCorrectAnswer(d.q))}</div>
                 <div class="muted" style="color:var(--text-secondary);">${formatText(d.q.explanation)}</div>
+                ${renderKnowledgeLinksHTML(d.q, { isRecite: false, fromTab: "exam" })}
               </div>
             `).join("")}
           </div>
         `}
       </div>
     `;
+
+    bindAuxiliaryLinks(report);
 
     document.getElementById("btnReportBackLobby").addEventListener("click", () => {
       report.classList.add("hidden");
@@ -1319,10 +1558,14 @@
           </div>
         </div>
         <div style="font-weight:600;">${formatText(q.stem)}</div>
+        ${renderTrustBarHTML(q, { compact: true, allowAuditJump: true })}
         <div class="text-success" style="font-size:0.9rem; font-family:var(--font-mono); font-weight:700;">答案：${escapeHtml(formatCorrectAnswer(q))}</div>
         <div class="muted" style="color:var(--text-secondary);">${formatText(q.explanation)}</div>
+        ${renderKnowledgeLinksHTML(q, { isRecite: false, fromTab: "review" })}
       </div>
     `).join("") + `</div>`;
+
+    bindAuxiliaryLinks(wrap);
 
     wrap.querySelectorAll("[data-jump-qid]").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -1356,6 +1599,7 @@
 
   // ==================== 5. Knowledge Graph, Cheat Sheets & Subnet Calc ====================
   function renderKnowledgeTab() {
+    renderKnowledgeReturnBanner();
     const kw = document.getElementById("knowledgeSearch").value.trim().toLowerCase();
 
     document.getElementById("kview-modules").classList.toggle("hidden", knowledgeSubtab !== "modules");
@@ -1374,7 +1618,7 @@
         return;
       }
       container.innerHTML = filtered.map(m => `
-        <div class="card knowledge-module-card">
+        <div class="card knowledge-module-card" id="kmodule-${m.id}">
           <div class="km-head">
             <div>
               <div class="q-badges" style="margin-bottom:0.4rem;">
@@ -1389,8 +1633,8 @@
           </div>
           <div class="km-delta"><strong>V1.0 → V2.0 考纲演进说明：</strong>${formatText(m.v2Delta)}</div>
           <div class="km-topics">
-            ${m.keyTopics.map(t => `
-              <div class="km-topic-box">
+            ${m.keyTopics.map((t, idx) => `
+              <div class="km-topic-box" id="ktopic-${m.id}-${idx}">
                 <h4>${escapeHtml(t.title)}</h4>
                 <ul>${t.bullets.map(b => `<li>${formatText(b)}</li>`).join("")}</ul>
               </div>
@@ -1433,7 +1677,7 @@
       const filterRows = (rows) => !kw ? rows : rows.filter(r => JSON.stringify(r).toLowerCase().includes(kw));
 
       container.innerHTML = `
-        <div class="card" style="margin-bottom:1rem;">
+        <div class="card" id="kcheat-subnetTable" style="margin-bottom:1rem;">
           <h3>1. IPv4 子网掩码与 ACL 反掩码（通配符）速算表</h3>
           <div class="table-wrap">
             <table>
@@ -1447,7 +1691,7 @@
           </div>
         </div>
 
-        <div class="card" style="margin-bottom:1rem;">
+        <div class="card" id="kcheat-routePreferences" style="margin-bottom:1rem;">
           <h3>2. 华为设备路由协议默认优先级表（越小越优先）</h3>
           <div class="table-wrap">
             <table>
@@ -1461,7 +1705,7 @@
           </div>
         </div>
 
-        <div class="card" style="margin-bottom:1rem;">
+        <div class="card" id="kcheat-vlanPortRules" style="margin-bottom:1rem;">
           <h3>3. 华为交换机 Access / Trunk / Hybrid 端口收发帧铁律</h3>
           <div class="table-wrap">
             <table>
@@ -1475,7 +1719,7 @@
           </div>
         </div>
 
-        <div class="card">
+        <div class="card" id="kcheat-portAndProto">
           <h3>4. H12-811 V2.0 高频端口号与协议号速查</h3>
           <div class="table-wrap">
             <table>
