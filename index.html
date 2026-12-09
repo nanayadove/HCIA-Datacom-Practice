@@ -290,23 +290,27 @@
     <section id="tab-knowledge" class="tab-panel">
       <div class="subtabs-bar card">
         <div class="subtabs">
-          <button class="subtab-btn active" data-kview="modules">八大模块精讲与 CLI</button>
-          <button class="subtab-btn" data-kview="cheatsheets">考场高频速查表</button>
-          <button class="subtab-btn" data-kview="subnet">交互式子网 / 反掩码计算器</button>
+          <button class="subtab-btn active" data-kview="graph">🕸️ 全景知识图谱</button>
+          <button class="subtab-btn" data-kview="modules">📘 八大模块精讲与 CLI</button>
+          <button class="subtab-btn" data-kview="cheatsheets">📋 考场高频速查表</button>
+          <button class="subtab-btn" data-kview="subnet">🧮 子网公式与计算器</button>
         </div>
         <input type="text" id="knowledgeSearch" class="inline-search" placeholder="筛选知识点、命令、端口号..." />
       </div>
 
       <div id="knowledgeReturnBanner" class="knowledge-return-banner hidden"></div>
 
-      <div id="kview-modules"></div>
+      <div id="kview-graph"></div>
+
+      <div id="kview-modules" class="hidden"></div>
 
       <div id="kview-cheatsheets" class="hidden"></div>
 
       <div id="kview-subnet" class="hidden">
+        <div id="subnetFormulaGuide"></div>
         <div class="card subnet-tool">
-          <h2>IPv4 子网划分与 ACL 反掩码实时计算器</h2>
-          <p class="muted">备考 M3（VLSM 子网计算）与 M4（ACL 通配符反掩码）利器：输入任意 IPv4 地址和前缀长度，即时拆解全部考场参数。</p>
+          <h2>IPv4 子网划分与 ACL 反掩码实时计算器（附手算步骤）</h2>
+          <p class="muted">备考 M3（VLSM 子网计算）与 M4（ACL 通配符反掩码）利器：输入任意 IPv4 地址和前缀长度，即时拆解全部考场参数并演示无计算器手算推导过程。</p>
           <div class="subnet-inputs">
             <label>
               <span>IPv4 地址</span>

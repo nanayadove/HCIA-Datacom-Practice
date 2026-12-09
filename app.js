@@ -9,6 +9,8 @@
   ];
   const MODULES = window.HCIA_MODULES || [];
   const CHEATSHEETS = window.HCIA_CHEATSHEETS || {};
+  const KNOWLEDGE_GRAPH = window.HCIA_KNOWLEDGE_GRAPH || {};
+  const SUBNET_GUIDE = window.HCIA_SUBNET_GUIDE || {};
   const CREDIBILITY = window.HCIA_CREDIBILITY || {};
 
   const QUESTION_MAP = new Map(ALL_QUESTIONS.map(q => [q.id, q]));
@@ -57,7 +59,8 @@
   let practiceDrafts = {}; // { [qid]: draftValue }
   let selectedMatchCard = null; // For click-to-match interaction
   let reviewSubtab = "wrong";
-  let knowledgeSubtab = "modules";
+  let knowledgeSubtab = "graph";
+  let selectedGraphModule = "M1";
   let lastKnowledgeReturn = null; // { fromTab, qid, isRecite }
 
   // Active Mock Exam state
@@ -561,8 +564,8 @@
 
     const text = `${q.stem} ${q.codeBlock || ""} ${q.explanation || ""}`.toLowerCase();
     if (/子网|vlsm|反掩码|通配符|路由汇总|精确汇总|广播地址|cidr/.test(text)) {
+      links.push({ subtab: "subnet", targetId: "subnetFormulaGuide", label: "🧮 子网必背公式 & 计算器", primary: false });
       links.push({ subtab: "cheatsheets", targetId: "kcheat-subnetTable", label: "📋 子网/反掩码速查表", primary: false });
-      links.push({ subtab: "subnet", targetId: "kview-subnet", label: "🧮 打开子网计算器", primary: false });
     }
     if (/(路由|默认|静态|直连|ospf).{0,6}优先级|preference|浮动路由|直连路由|静态路由/.test(text)) {
       links.push({ subtab: "cheatsheets", targetId: "kcheat-routePreferences", label: "📋 路由默认优先级表", primary: false });
@@ -1598,16 +1601,286 @@
   }
 
   // ==================== 5. Knowledge Graph, Cheat Sheets & Subnet Calc ====================
+  function getModuleMasteryStats(moduleId) {
+    const qs = ALL_QUESTIONS.filter(q => q.module === moduleId);
+    const attempted = qs.filter(q => state.attempts[q.id]);
+    const correct = attempted.filter(q => state.attempts[q.id].isCorrect);
+    return {
+      total: qs.length,
+      attempted: attempted.length,
+      correct: correct.length,
+      pct: qs.length ? Math.round((correct.length / qs.length) * 100) : 0
+    };
+  }
+
+  function renderSubnetFormulaGuideHTML({ showTryButtons = false } = {}) {
+    if (!SUBNET_GUIDE || !Array.isArray(SUBNET_GUIDE.coreFormulas)) return "";
+    return `
+      <div class="card formula-card-wrap">
+        <div class="q-badges" style="margin-bottom:0.4rem;">
+          <span class="badge badge-red">机考无计算器必背</span>
+          <span class="badge badge-blue">M3 VLSM/汇总 + M4 ACL 反掩码通用</span>
+        </div>
+        <h3 style="margin-bottom:0.35rem;">📐 子网划分 3 大必背公式 & 10 秒口算三步法</h3>
+        <p class="muted" style="font-size:0.86rem;">${escapeHtml(SUBNET_GUIDE.intro || "")}</p>
+        <div class="formula-grid">
+          ${SUBNET_GUIDE.coreFormulas.map(f => `
+            <div class="formula-box">
+              <h4>${escapeHtml(f.name)}</h4>
+              <div class="formula-eq">${escapeHtml(f.formula)}</div>
+              <p>${escapeHtml(f.detail)}</p>
+            </div>
+          `).join("")}
+        </div>
+        <div class="mental-steps-box">
+          <strong>⚡ 考场 10 秒口算三步法 & 路由汇总避坑铁律：</strong>
+          <ul>
+            ${(SUBNET_GUIDE.mentalSteps || []).map(s => `<li>${formatText(s)}</li>`).join("")}
+          </ul>
+        </div>
+        <div class="formula-examples-grid">
+          ${(SUBNET_GUIDE.classicExamples || []).map(ex => `
+            <div class="formula-example-item">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:0.4rem;">
+                <strong>${escapeHtml(ex.title)}</strong>
+                ${showTryButtons ? `<button type="button" class="btn btn-sm btn-ghost" data-try-ip="${ex.ip}" data-try-prefix="${ex.prefix}">代入计算 ↘</button>` : ""}
+              </div>
+              <div class="muted" style="color:var(--text-secondary); line-height:1.5;">${escapeHtml(ex.walkthrough)}</div>
+            </div>
+          `).join("")}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderKnowledgeGraphView(kw) {
+    const container = document.getElementById("kview-graph");
+    if (!container) return;
+    const layers = KNOWLEDGE_GRAPH.layers || [];
+    const nodeMeta = KNOWLEDGE_GRAPH.nodeMeta || {};
+    const lifecycle = KNOWLEDGE_GRAPH.packetLifecycle || [];
+    const roadmap = KNOWLEDGE_GRAPH.learningRoadmap || [];
+
+    const activeMod = MODULE_MAP.get(selectedGraphModule) || MODULES[0];
+    const activeMeta = nodeMeta[activeMod.id] || {};
+    const activeStats = getModuleMasteryStats(activeMod.id);
+
+    const modMatchKw = (m) => {
+      if (!kw) return true;
+      const meta = nodeMeta[m.id] || {};
+      return JSON.stringify({ m, meta }).toLowerCase().includes(kw);
+    };
+
+    container.innerHTML = `
+      <div class="card kg-intro-card">
+        <div class="q-badges" style="margin-bottom:0.35rem;">
+          <span class="badge badge-blue">先看全局 · 再刷细节</span>
+          <span class="badge badge-red">HCIA-Datacom V2.0 五层工程知识体系</span>
+        </div>
+        <h2>HCIA-Datacom V2.0 全景知识图谱：从单机命令行到企业全网架构</h2>
+        <p class="muted" style="font-size:0.88rem;">${escapeHtml(KNOWLEDGE_GRAPH.intro || "")}</p>
+      </div>
+
+      <div class="kg-arch-layout">
+        <div class="kg-layers-stack">
+          ${layers.map(layer => `
+            <div class="kg-layer-row layer-${layer.color || "blue"}">
+              <div class="kg-layer-head">
+                <span class="kg-layer-title">${escapeHtml(layer.level)}</span>
+                <span class="badge badge-slate">${escapeHtml(layer.badge)}</span>
+              </div>
+              <div class="kg-layer-desc">${escapeHtml(layer.desc)}</div>
+              <div class="kg-nodes-row">
+                ${layer.nodes.map(mid => {
+                  const m = MODULE_MAP.get(mid);
+                  if (!m) return "";
+                  const meta = nodeMeta[mid] || {};
+                  const st = getModuleMasteryStats(mid);
+                  const dimmed = kw && !modMatchKw(m) ? "opacity:0.4;" : "";
+                  return `
+                    <button type="button" class="kg-node-btn ${selectedGraphModule === mid ? "active" : ""}" data-graph-node="${mid}" style="${dimmed}">
+                      <div class="kg-node-top">
+                        <span class="module-code">${m.id}</span>
+                        <span class="badge badge-red">权重 ${m.weight}%</span>
+                        <span class="muted">掌握 ${st.pct}%</span>
+                      </div>
+                      <div class="kg-node-name">${escapeHtml(m.name)}</div>
+                      <div class="kg-node-mini">${escapeHtml((meta.coreProtocols || []).slice(0, 4).join(" · "))}</div>
+                    </button>
+                  `;
+                }).join("")}
+              </div>
+            </div>
+          `).join("")}
+        </div>
+
+        <aside class="card kg-detail-panel">
+          <div class="q-badges">
+            <span class="module-code">${activeMod.id}</span>
+            <span class="badge badge-red">V2.0 权重 ${activeMod.weight}%</span>
+            <span class="badge badge-blue">${escapeHtml(activeMod.changeTag)}</span>
+          </div>
+          <h3>${escapeHtml(activeMod.name)}</h3>
+          <p class="muted" style="font-size:0.84rem;">当前掌握：${activeStats.correct}/${activeStats.total} 题（${activeStats.pct}%）</p>
+
+          <div class="kg-detail-block">
+            <strong>🎯 在整网中解决什么核心问题</strong>
+            <div>${escapeHtml(activeMeta.role || activeMod.summary)}</div>
+          </div>
+
+          <div class="kg-detail-block">
+            <strong>💡 一句话全局类比</strong>
+            <div>${escapeHtml(activeMeta.analogy || "")}</div>
+          </div>
+
+          <div class="kg-detail-block">
+            <strong>🧩 核心协议与技术栈</strong>
+            <div class="kg-proto-chips">
+              ${(activeMeta.coreProtocols || []).map(p => `<span class="badge badge-slate">${escapeHtml(p)}</span>`).join("")}
+            </div>
+          </div>
+
+          <div class="kg-detail-block">
+            <strong>🔗 上下游依赖关系（点击切换节点）</strong>
+            <div style="margin-bottom:0.35rem;">
+              <span class="muted">前置基础：</span>
+              <div class="kg-rel-row">
+                ${(activeMeta.dependsOn || []).length === 0
+                  ? `<span class="badge badge-green">零前置 · 推荐首发入门</span>`
+                  : activeMeta.dependsOn.map(id => `<button type="button" class="chip-btn" data-graph-node="${id}">${id} ${escapeHtml(MODULE_MAP.get(id)?.name || "")}</button>`).join("")}
+              </div>
+            </div>
+            <div>
+              <span class="muted">支撑后续：</span>
+              <div class="kg-rel-row">
+                ${(activeMeta.enables || []).length === 0
+                  ? `<span class="badge badge-amber">全网综合实战终点</span>`
+                  : activeMeta.enables.map(id => `<button type="button" class="chip-btn" data-graph-node="${id}">${id} ${escapeHtml(MODULE_MAP.get(id)?.name || "")}</button>`).join("")}
+              </div>
+            </div>
+          </div>
+
+          <div style="display:flex; flex-wrap:wrap; gap:0.5rem; margin-top:0.85rem;">
+            <button type="button" class="btn btn-primary btn-sm" data-graph-open-module="${activeMod.id}">📖 进入 ${activeMod.id} 整章精讲 →</button>
+            <button type="button" class="btn btn-outline btn-sm" data-kpractice="${activeMod.id}">🎯 专刷 ${activeMod.id} 真题</button>
+          </div>
+        </aside>
+      </div>
+
+      <div class="card" style="margin-bottom:1rem;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+          <div>
+            <h3>🚀 一条主线串起全部八章：「一个数据包的一生」端到端协议串联</h3>
+            <p class="muted" style="font-size:0.84rem;">把孤立的协议放回真实业务流里理解：从你在办公室连上 Wi-Fi 打开网页，到数据包穿越园区出公网并接受运维监控。点击任意一步直达对应精讲小节。</p>
+          </div>
+        </div>
+        <div class="kg-lifecycle-grid">
+          ${lifecycle.map(st => `
+            <button type="button" class="kg-step-card" data-lifecycle-mod="${st.module}" data-lifecycle-topic="${st.topicIdx}">
+              <div class="kg-step-head">
+                <span class="kg-step-num">STEP ${st.step}</span>
+                <span class="badge badge-slate">${st.module} ↗</span>
+              </div>
+              <div style="font-weight:700; font-size:0.92rem;">${escapeHtml(st.title)}</div>
+              <div class="kg-step-proto">${escapeHtml(st.protocols)}</div>
+              <div class="kg-step-desc">${escapeHtml(st.desc)}</div>
+            </button>
+          `).join("")}
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>🧭 零基础 5 阶段系统学习路线图（告别按题号碎片化死背）</h3>
+        <p class="muted" style="font-size:0.84rem;">建议按「底层地基 → 二三层核心(45%) → 安全出口 → 无线/数据中心 → 运维与园区综合」顺序搭建知识大厦。</p>
+        <div class="kg-roadmap-grid">
+          ${roadmap.map(stage => `
+            <div class="kg-stage-card">
+              <div class="kg-stage-top">
+                <span class="badge badge-blue">${escapeHtml(stage.timeHint)}</span>
+                <span>权重合计 ${stage.modules.reduce((acc, id) => acc + (MODULE_MAP.get(id)?.weight || 0), 0)}%</span>
+              </div>
+              <div class="kg-stage-title">${escapeHtml(stage.stage)}</div>
+              <div class="kg-stage-goal">${escapeHtml(stage.goal)}</div>
+              <div style="display:flex; flex-wrap:wrap; gap:0.35rem; margin-top:0.2rem;">
+                ${stage.modules.map(id => `<button type="button" class="chip-btn" data-graph-open-module="${id}">${id} ${escapeHtml(MODULE_MAP.get(id)?.name || "")} ↗</button>`).join("")}
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      </div>
+    `;
+
+    container.querySelectorAll("[data-graph-node]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        selectedGraphModule = btn.dataset.graphNode;
+        renderKnowledgeGraphView(kw);
+      });
+    });
+
+    container.querySelectorAll("[data-graph-open-module]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const mid = btn.dataset.graphOpenModule;
+        knowledgeSubtab = "modules";
+        document.querySelectorAll("[data-kview]").forEach(b => b.classList.toggle("active", b.dataset.kview === "modules"));
+        renderKnowledgeTab();
+        requestAnimationFrame(() => {
+          const el = document.getElementById(`kmodule-${mid}`);
+          if (el) {
+            el.scrollIntoView({ behavior: "smooth", block: "start" });
+            el.classList.add("knowledge-highlight");
+            setTimeout(() => el.classList.remove("knowledge-highlight"), 2200);
+          }
+        });
+      });
+    });
+
+    container.querySelectorAll("[data-lifecycle-mod]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const mid = btn.dataset.lifecycleMod;
+        const tidx = btn.dataset.lifecycleTopic;
+        knowledgeSubtab = "modules";
+        document.querySelectorAll("[data-kview]").forEach(b => b.classList.toggle("active", b.dataset.kview === "modules"));
+        renderKnowledgeTab();
+        requestAnimationFrame(() => {
+          const el = document.getElementById(`ktopic-${mid}-${tidx}`) || document.getElementById(`kmodule-${mid}`);
+          if (el) {
+            el.scrollIntoView({ behavior: "smooth", block: "center" });
+            el.classList.add("knowledge-highlight");
+            setTimeout(() => el.classList.remove("knowledge-highlight"), 2400);
+          }
+        });
+      });
+    });
+
+    container.querySelectorAll("[data-kpractice]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.getElementById("filterModule").value = btn.dataset.kpractice;
+        document.getElementById("filterType").value = "ALL";
+        document.getElementById("filterTag").value = "ALL";
+        document.getElementById("filterKeyword").value = "";
+        rebuildPracticeQueue(0);
+        switchTab("practice");
+      });
+    });
+  }
+
   function renderKnowledgeTab() {
     renderKnowledgeReturnBanner();
     const kw = document.getElementById("knowledgeSearch").value.trim().toLowerCase();
 
+    document.getElementById("kview-graph").classList.toggle("hidden", knowledgeSubtab !== "graph");
     document.getElementById("kview-modules").classList.toggle("hidden", knowledgeSubtab !== "modules");
     document.getElementById("kview-cheatsheets").classList.toggle("hidden", knowledgeSubtab !== "cheatsheets");
     document.getElementById("kview-subnet").classList.toggle("hidden", knowledgeSubtab !== "subnet");
 
+    if (knowledgeSubtab === "graph") {
+      renderKnowledgeGraphView(kw);
+      return;
+    }
+
     if (knowledgeSubtab === "modules") {
       const container = document.getElementById("kview-modules");
+      const nodeMeta = KNOWLEDGE_GRAPH.nodeMeta || {};
       const filtered = MODULES.filter(m => {
         if (!kw) return true;
         const text = JSON.stringify(m).toLowerCase();
@@ -1617,7 +1890,9 @@
         container.innerHTML = `<div class="card"><p class="muted">没有找到包含 “${escapeHtml(kw)}” 的知识点模块。</p></div>`;
         return;
       }
-      container.innerHTML = filtered.map(m => `
+      container.innerHTML = filtered.map(m => {
+        const meta = nodeMeta[m.id] || {};
+        return `
         <div class="card knowledge-module-card" id="kmodule-${m.id}">
           <div class="km-head">
             <div>
@@ -1629,8 +1904,27 @@
               <h2>${escapeHtml(m.name)}</h2>
               <p class="muted">${escapeHtml(m.summary)}</p>
             </div>
-            <button class="btn btn-primary btn-sm" data-kpractice="${m.id}">专刷本模块真题 →</button>
+            <div style="display:flex; gap:0.45rem; flex-wrap:wrap;">
+              <button class="btn btn-ghost btn-sm" data-goto-graph="${m.id}">🕸️ 在全景图谱中查看</button>
+              <button class="btn btn-primary btn-sm" data-kpractice="${m.id}">专刷本模块真题 →</button>
+            </div>
           </div>
+          ${meta.role ? `
+            <div class="km-context-bar">
+              <div class="km-context-item">
+                <strong>🌐 整网角色定位</strong>
+                <div>${escapeHtml(meta.role)}</div>
+              </div>
+              <div class="km-context-item">
+                <strong>⬅️ 前置依赖</strong>
+                <div>${(meta.dependsOn || []).length ? meta.dependsOn.map(id => `<button type="button" class="chip-btn" data-jump-mod="${id}">${id} ${escapeHtml(MODULE_MAP.get(id)?.name || "")}</button>`).join(" ") : "零前置（全网入门起点）"}</div>
+              </div>
+              <div class="km-context-item">
+                <strong>➡️ 支撑后续</strong>
+                <div>${(meta.enables || []).length ? meta.enables.map(id => `<button type="button" class="chip-btn" data-jump-mod="${id}">${id} ${escapeHtml(MODULE_MAP.get(id)?.name || "")}</button>`).join(" ") : "园区全网综合落地"}</div>
+              </div>
+            </div>
+          ` : ""}
           <div class="km-delta"><strong>V1.0 → V2.0 考纲演进说明：</strong>${formatText(m.v2Delta)}</div>
           <div class="km-topics">
             ${m.keyTopics.map((t, idx) => `
@@ -1654,8 +1948,27 @@
             <ul>${(m.pitfalls || []).map(p => `<li>${formatText(p)}</li>`).join("")}</ul>
           </div>
         </div>
-      `).join("");
+      `;
+      }).join("");
 
+      container.querySelectorAll("[data-goto-graph]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          selectedGraphModule = btn.dataset.gotoGraph;
+          knowledgeSubtab = "graph";
+          document.querySelectorAll("[data-kview]").forEach(b => b.classList.toggle("active", b.dataset.kview === "graph"));
+          renderKnowledgeTab();
+        });
+      });
+      container.querySelectorAll("[data-jump-mod]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const el = document.getElementById(`kmodule-${btn.dataset.jumpMod}`);
+          if (el) {
+            el.scrollIntoView({ behavior: "smooth", block: "start" });
+            el.classList.add("knowledge-highlight");
+            setTimeout(() => el.classList.remove("knowledge-highlight"), 2200);
+          }
+        });
+      });
       container.querySelectorAll("[data-kpractice]").forEach(btn => {
         btn.addEventListener("click", () => {
           document.getElementById("filterModule").value = btn.dataset.kpractice;
@@ -1677,6 +1990,8 @@
       const filterRows = (rows) => !kw ? rows : rows.filter(r => JSON.stringify(r).toLowerCase().includes(kw));
 
       container.innerHTML = `
+        ${renderSubnetFormulaGuideHTML({ showTryButtons: false })}
+
         <div class="card" id="kcheat-subnetTable" style="margin-bottom:1rem;">
           <h3>1. IPv4 子网掩码与 ACL 反掩码（通配符）速算表</h3>
           <div class="table-wrap">
@@ -1734,6 +2049,18 @@
         </div>
       `;
     } else if (knowledgeSubtab === "subnet") {
+      const guideEl = document.getElementById("subnetFormulaGuide");
+      if (guideEl) {
+        guideEl.innerHTML = renderSubnetFormulaGuideHTML({ showTryButtons: true });
+        guideEl.querySelectorAll("[data-try-ip]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            document.getElementById("calcIp").value = btn.dataset.tryIp;
+            document.getElementById("calcPrefix").value = btn.dataset.tryPrefix;
+            runSubnetCalculator();
+            document.getElementById("subnetResult")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          });
+        });
+      }
       runSubnetCalculator();
     }
   }
@@ -1798,6 +2125,26 @@
       lastHost = intToIp((broadcastInt - 1) >>> 0);
     }
 
+    // Build exam-style mental-math walkthrough (no calculator needed!)
+    const ipOctets = parts.map(Number);
+    const maskOctets = [(maskInt >>> 24) & 255, (maskInt >>> 16) & 255, (maskInt >>> 8) & 255, maskInt & 255];
+    const netOctets = [(networkInt >>> 24) & 255, (networkInt >>> 16) & 255, (networkInt >>> 8) & 255, networkInt & 255];
+    const bcastOctets = [(broadcastInt >>> 24) & 255, (broadcastInt >>> 16) & 255, (broadcastInt >>> 8) & 255, broadcastInt & 255];
+    let changeIdx = maskOctets.findIndex(o => o !== 255);
+    if (changeIdx === -1) changeIdx = 3;
+    const changeOctetLabel = ["第 1 段", "第 2 段", "第 3 段", "第 4 段"][changeIdx];
+    const blockSize = 256 - maskOctets[changeIdx];
+    const segStart = netOctets[changeIdx];
+    const segEnd = bcastOctets[changeIdx];
+    const hostBits = 32 - prefix;
+
+    let ipRoleNotice = "";
+    if (prefix <= 30 && ipInt === networkInt) {
+      ipRoleNotice = `<div class="errata-banner" style="margin-top:0.7rem;"><strong>⚠️ 考场高频陷阱提醒：</strong>你输入的 <code>${escapeHtml(ipStr)}/${prefix}</code> 正好是该子网的<strong>网络地址（主机位全 0）</strong>，<strong>不能</strong>配置给普通主机网卡！</div>`;
+    } else if (prefix <= 30 && ipInt === broadcastInt) {
+      ipRoleNotice = `<div class="errata-banner" style="margin-top:0.7rem;"><strong>⚠️ 考场高频陷阱提醒：</strong>你输入的 <code>${escapeHtml(ipStr)}/${prefix}</code> 正好是该子网的<strong>直接广播地址（主机位全 1）</strong>，<strong>不能</strong>配置给普通主机网卡！</div>`;
+    }
+
     out.innerHTML = `
       <div class="subnet-grid">
         <div class="subnet-cell"><span>网络地址 (Network ID)</span><strong>${intToIp(networkInt)}/${prefix}</strong></div>
@@ -1806,6 +2153,15 @@
         <div class="subnet-cell"><span>ACL 反掩码 (Wildcard Mask)</span><strong class="text-primary">${intToIp(wildcardInt)}</strong></div>
         <div class="subnet-cell"><span>可用主机范围</span><strong>${firstHost} ~ ${lastHost}</strong></div>
         <div class="subnet-cell"><span>可用主机数 / 总地址数</span><strong>${usableHosts.toLocaleString()} / ${totalAddresses.toLocaleString()}</strong></div>
+      </div>
+      ${ipRoleNotice}
+      <div class="subnet-mental-box">
+        <strong>📝 考场无计算器手算三步推导（套用公式直接复盘）：</strong>
+        <ol>
+          <li><strong>定变化字节与块大小：</strong>前缀 <code>/${prefix}</code> 的主机位 <code>h = 32 - ${prefix} = ${hostBits}</code>，变化发生在<strong>${changeOctetLabel}</strong>（掩码字节 <code>${maskOctets[changeIdx]}</code>），故 <strong>块大小 Block = 256 - ${maskOctets[changeIdx]} = ${blockSize}</strong>。</li>
+          <li><strong>按块大小切段定位：</strong>${changeOctetLabel}按 <code>${blockSize}</code> 的倍数切分，输入值 <code>${ipOctets[changeIdx]}</code> 落在区间 <code>[${segStart}, ${segEnd}]</code> 内（下一段起点为 ${segEnd + 1}）。</li>
+          <li><strong>秒出结果：</strong>网络地址为 <code>${intToIp(networkInt)}</code>，广播地址为 <code>${intToIp(broadcastInt)}</code>；可用主机数 = <code>${prefix >= 31 ? usableHosts : `2^${hostBits} - 2 = ${usableHosts.toLocaleString()}`}</code>；ACL 反掩码该段为 <code>${blockSize} - 1 = ${blockSize - 1}</code>（完整反掩码 <code>${intToIp(wildcardInt)}</code>）。</li>
+        </ol>
       </div>
       <div style="margin-top:0.85rem; padding:0.8rem 1rem; background:var(--surface-alt); border:1px solid var(--border); border-radius:10px; font-size:0.85rem;">
         <div><strong>地址性质：</strong>${classifyIp(ipInt)}</div>

@@ -144,8 +144,10 @@ window.HCIA_MODULES = [
         bullets: [
           "三类私有地址（RFC 1918，不可直接访问公网）：A 类 `10.0.0.0/8`、B 类 `172.16.0.0/12`（172.16~172.31）、C 类 `192.168.0.0/16`。",
           "特殊地址：`127.0.0.0/8`（环回测试）、`169.254.0.0/16`（APIPA，Windows 获取不到 DHCP 时自动分配）、`0.0.0.0`（本网络/缺省路由）、`255.255.255.255`（受限广播）。",
-          "可用主机数公式：`2^(32 - 掩码长度) - 2`（去掉全 0 网络地址和全 1 广播地址）。如 `/28` 有 16-2=14 个可用 IP，若已分配 1 台主机则还可增加 **13** 台！",
-          "精确路由汇总：将各网段展开为二进制，取从左到右**完全相同**的最长前缀位数作为汇总掩码。"
+          "【必背 3 公式】设前缀 `/n`、主机位 `h = 32 - n`：① 可用主机数 `2^h - 2`（去掉全 0 网络地址和全 1 广播地址）；② 借 `s` 位划分的子网数 `2^s`；③ 万能核心「块大小（步长）」`= 256 - 当前变化字节掩码`。",
+          "【块大小万能派生链（/24~/30）】背出块大小减半序列 `256 → 128 → 64 → 32 → 16 → 8 → 4`，其余 1 秒出：子网掩码 `= 256 - 块大小`、ACL 反掩码 `= 块大小 - 1`、可用主机数 `= 块大小 - 2`（/16~/23 完全同理，仅把变化字节挪到第 3 段）。",
+          "【考场 10 秒口算三步法】① 查块大小 → ② 按块大小整数倍切段找区间 → ③ 起点即网络地址、下一段减 1 即广播地址、中间即合法主机（如 `/27` 块=32，`.32` 是网络地址不可配给主机）。",
+          "【精确路由汇总铁律】连续 `2^k` 个同掩码网段汇总时，掩码缩短 `k` 位，且**起始网段号必须能被块大小整除**（如 `10.24.0.0~3.0/24` 共 4 段且 0 能被 4 整除 → `10.24.0.0/22`；若是 `2.0~5.0` 则 2 不能被 4 整除，不能直接用 `/22`）。"
         ]
       },
       {
@@ -552,5 +554,251 @@ window.HCIA_CHEATSHEETS = {
     { name: "DHCPv6", layer: "应用层", id: "UDP 547(Server) / 546(Client)", note: "配合 RA M/O 位判断有/无状态" },
     { name: "NETCONF", layer: "应用层", id: "TCP 830 (over SSH)", note: "XML + YANG 自动化配置" },
     { name: "CAPWAP", layer: "应用层", id: "UDP 5246(控制) / 5247(数据)", note: "FIT AP 与 WAC 通信隧道" }
+  ]
+};
+
+// 全景整体知识图谱（系统架构分层 + 数据包端到端生命周期 + 学习路线图）
+window.HCIA_KNOWLEDGE_GRAPH = {
+  intro: "数通网络不是零散考点的堆砌，而是一套「分层封装 → 二层交换 → 三层选路 → 边界管控 → 接入/云化演进 → 自动化运维」的完整工程体系。先看懂整张图，再去记细节与刷题，效率会高很多。",
+  layers: [
+    {
+      level: "第 5 层 · 综合交付与智能运维闭环",
+      badge: "落地与演进",
+      color: "purple",
+      desc: "把所有单项技术拼装成可运行、可监控、可自动配置与可排障的真实企业网。",
+      nodes: ["M8", "M7"]
+    },
+    {
+      level: "第 4 层 · 场景延伸：无线园区 & 云数据中心",
+      badge: "新型网络场景",
+      color: "teal",
+      desc: "终端从网线延伸到 Wi-Fi（WLAN），机房从传统三层演进到 Spine-Leaf + VXLAN + 无损以太网。",
+      nodes: ["M6", "M5"]
+    },
+    {
+      level: "第 3 层 · 边界安全、访问控制与地址转换",
+      badge: "安全与出口",
+      color: "amber",
+      desc: "决定「谁能进网、哪些流量允许通过、私网如何安全访问公网、管理员如何加密登录设备」。",
+      nodes: ["M4"]
+    },
+    {
+      level: "第 2 层 · 核心转发引擎：二层交换 & 三层路由（占总分 45%）",
+      badge: "数通核心主干",
+      color: "red",
+      desc: "局域网内靠交换机（MAC/VLAN/STP/LACP）防环高速转发；跨网段靠路由器（IP/VLSM/DHCP/OSPF/IPv6）规划与选路。",
+      nodes: ["M2", "M3"]
+    },
+    {
+      level: "第 1 层 · 通信语言与设备底座",
+      badge: "全局地基",
+      color: "blue",
+      desc: "定义数据如何分层封装、主机如何通过 ARP/TCP/UDP 通信，以及工程师如何通过 YunShan OS 操控网络设备。",
+      nodes: ["M1"]
+    }
+  ],
+  nodeMeta: {
+    M1: {
+      role: "建立全网统一的「分层语言」与设备操作规范，解决数据如何封装/解封装及 CLI 运维基础。",
+      analogy: "相当于交通法规 + 车辆驾驶证：不懂分层封装和云山 OS 视图，后面所有协议都看不懂。",
+      dependsOn: [],
+      enables: ["M2", "M3", "M4", "M7"],
+      coreProtocols: ["OSI/TCP-IP", "Ethernet II", "TCP/UDP", "ARP", "ICMP", "YunShan OS (commit)"]
+    },
+    M2: {
+      role: "解决「同一局域网内部」如何高效、隔离、无环且高带宽地转发数据帧。",
+      analogy: "相当于园区内部的立交桥与车道划分：VLAN 划车道、STP 防绕圈堵死、Eth-Trunk 拓宽车道。",
+      dependsOn: ["M1"],
+      enables: ["M3", "M5", "M6", "M8"],
+      coreProtocols: ["MAC 转发", "802.1Q VLAN", "Access/Trunk/Hybrid", "STP/RSTP", "Eth-Trunk/LACP"]
+    },
+    M3: {
+      role: "解决「跨网段、跨地区」如何编址、自动分配 IP，以及数据包如何在复杂拓扑中找到最优路径。",
+      analogy: "相当于全国高速公路导航网：VLSM 是门牌编码、DHCP 自动发门牌、OSPF 是实时动态导航。",
+      dependsOn: ["M1", "M2"],
+      enables: ["M4", "M5", "M6", "M7", "M8"],
+      coreProtocols: ["IPv4/VLSM/CIDR", "DHCP(DORA)", "静态/浮动路由", "OSPFv2", "IPv6/SLAAC/OSPFv3"]
+    },
+    M4: {
+      role: "解决企业内网与公网交界处的「身份管控、流量过滤、私网出公网、加密管理」四大安全与服务诉求。",
+      analogy: "相当于小区门禁 + 翻译前台：AAA 验身份、ACL 拦黑名单、NAT 统一公网出口、SSH 加密通道。",
+      dependsOn: ["M1", "M3"],
+      enables: ["M7", "M8"],
+      coreProtocols: ["ACL(2000/3000)", "AAA/RADIUS", "NAT/NAPT/Easy IP", "STelnet(SSH)", "FTP"]
+    },
+    M5: {
+      role: "解决数据中心东西向大流量、虚拟化迁移和 AI 智算训练对「高吞吐、无阻塞、大二层、零丢包」的要求。",
+      analogy: "相当于大型云算力超算中心的专属高速立交：Spine-Leaf 拉平延迟、VXLAN 跨越机柜、PFC 防止算力丢包。",
+      dependsOn: ["M2", "M3"],
+      enables: ["M8"],
+      coreProtocols: ["DCN 1.0→3.0", "M-LAG", "Spine-Leaf", "VXLAN (24-bit VNI)", "PFC (802.1Qbb)"]
+    },
+    M6: {
+      role: "将有线局域网无感延伸到无线终端，并解决大型园区成百上千台 AP 的集中管控与漫游问题。",
+      analogy: "相当于无线基站集群：WAC 当大脑、FIT AP 当天线，通过 CAPWAP 隧道统一发号施令。",
+      dependsOn: ["M2", "M3"],
+      enables: ["M8"],
+      coreProtocols: ["802.11a/b/g/n/ac/ax/be", "WAC+FIT AP", "CAPWAP (5246/5247)", "直接/隧道转发", "WPA2-PSK"]
+    },
+    M7: {
+      role: "解决网络建成后「如何监控告警、批量自动化配置、以及出故障时按层次快速定位」的运维闭环。",
+      analogy: "相当于交管指挥中心 + 急救手册：SNMP 看体检指标、NETCONF/Python 批量遥控、分而治之精准排障。",
+      dependsOn: ["M1", "M3", "M4"],
+      enables: ["M8"],
+      coreProtocols: ["SNMPv1/v2c/v3", "NETCONF(830)/YANG", "RESTCONF", "Python Paramiko", "分层排障法"]
+    },
+    M8: {
+      role: "把 M1–M7 全部技术按真实项目顺序串联落地，完成从需求规划、三层架构选型到全网联调的完整园区方案。",
+      analogy: "相当于整栋大楼的总施工图：先二层防环聚合、再三层网关路由、再无线接入、最后出口 NAT 与运维。",
+      dependsOn: ["M2", "M3", "M4", "M6", "M7"],
+      enables: [],
+      coreProtocols: ["核心/汇聚/接入架构", "VLANIF+DHCP", "OSPF 缺省下发", "旁挂 WAC", "Easy IP 出口"]
+    }
+  },
+  packetLifecycle: [
+    {
+      step: "01",
+      title: "终端接入（有线 / 无线）",
+      module: "M6",
+      topicIdx: 2,
+      protocols: "Access/Hybrid 口 · Wi-Fi + CAPWAP",
+      desc: "手机连上企业 SSID（经 FIT AP + WAC 认证上线），或电脑插上网线进入交换机 Access 口并被打上对应业务 VLAN 标签。"
+    },
+    {
+      step: "02",
+      title: "自动获取 IP 与网关",
+      module: "M3",
+      topicIdx: 1,
+      protocols: "DHCP (DORA 四步曲)",
+      desc: "终端广播 DHCP Discover → Offer → Request → ACK，从 DHCP 服务器拿到本机 IP、子网掩码、默认网关与 DNS 地址。"
+    },
+    {
+      step: "03",
+      title: "解析网关 MAC 地址",
+      module: "M1",
+      topicIdx: 2,
+      protocols: "ARP 广播请求 + 单播应答",
+      desc: "终端判断目标网站不在同一子网，需发给默认网关；于是发 ARP Request（0x0806）查出网关的 MAC 地址，封装二层帧头。"
+    },
+    {
+      step: "04",
+      title: "局域网二层无环转发",
+      module: "M2",
+      topicIdx: 1,
+      protocols: "MAC 表 · 802.1Q Trunk · RSTP · Eth-Trunk",
+      desc: "接入交换机查 MAC 表，沿 RSTP 无环路径和 LACP 聚合链路，经 Trunk 口把带 VLAN Tag 的数据帧送达三层网关。"
+    },
+    {
+      step: "05",
+      title: "跨网段三层动态选路",
+      module: "M3",
+      topicIdx: 3,
+      protocols: "最长掩码匹配 · OSPF 路由表 · 缺省路由",
+      desc: "三层交换机/路由器剥离旧帧头、查 IP 路由表（源/目的 IP 不变，源/目的 MAC 逐跳重写），沿 OSPF 计算出的最优路径指向出口。"
+    },
+    {
+      step: "06",
+      title: "安全策略与权限检查",
+      module: "M4",
+      topicIdx: 0,
+      protocols: "ACL 规则匹配 · AAA 认证授权",
+      desc: "数据流经过网关或边界设备时，由 ACL 按编号从小到大检查是否允许放行；运维人员登录设备则受 AAA 与 SSH 保护。"
+    },
+    {
+      step: "07",
+      title: "边界 NAT 转换出公网",
+      module: "M4",
+      topicIdx: 3,
+      protocols: "NAPT / Easy IP · 公私网转换",
+      desc: "出口路由器将报文中的私网源 IP+源端口转换为公网出口 IP+新端口，发往互联网，并在回包时精准还原给内网终端。"
+    },
+    {
+      step: "08",
+      title: "全网监控与故障定位",
+      module: "M7",
+      topicIdx: 2,
+      protocols: "SNMPv3 · NETCONF/Paramiko · Ping/Tracert",
+      desc: "网管系统持续采集设备状态；一旦某一步不通，工程师按「物理/二层 → DHCP/ARP → 路由 → ACL/NAT」自底向上或分而治之排障。"
+    }
+  ],
+  learningRoadmap: [
+    {
+      stage: "阶段 1 · 打通底层直觉",
+      modules: ["M1"],
+      timeHint: "第 1–2 天",
+      goal: "吃透 OSI/TCP-IP 分层封装、ARP/ICMP、以及华为云山 OS 两阶段提交（commit），建立网络通信世界观。"
+    },
+    {
+      stage: "阶段 2 · 攻克 45% 核心大头",
+      modules: ["M2", "M3"],
+      timeHint: "第 3–8 天",
+      goal: "先通二层（MAC/VLAN/RSTP/LACP），再通三层（子网口算公式/DHCP/路由选路/OSPF/IPv6），拿下整张考卷半壁江山。"
+    },
+    {
+      stage: "阶段 3 · 掌握安全与出口边界",
+      modules: ["M4"],
+      timeHint: "第 9–10 天",
+      goal: "结合 M3 的反掩码吃透 ACL、掌握 AAA/SSH 远程管理，以及 NAT（尤其 NAPT 与 Easy IP）出口转换。"
+    },
+    {
+      stage: "阶段 4 · 补齐无线与 V2.0 新架构",
+      modules: ["M6", "M5"],
+      timeHint: "第 11–13 天",
+      goal: "理解 WLAN（WAC+FIT AP/CAPWAP/转发模式）和 V2.0 全新数据中心考点（Spine-Leaf/VXLAN/M-LAG/PFC）。"
+    },
+    {
+      stage: "阶段 5 · 园区实战与自动化收官",
+      modules: ["M7", "M8"],
+      timeHint: "第 14–16 天",
+      goal: "掌握 SNMP/NETCONF/Python Paramiko 与标准排障套路，用 M8 园区项目把前面 7 章串成闭环，再刷 2–3 套全真模考。"
+    }
+  ]
+};
+
+// IPv4 子网划分与路由汇总考场必背口算手册
+window.HCIA_SUBNET_GUIDE = {
+  intro: "华为机考（Pearson VUE）不提供计算器，只配一块手写板。无需死背几十条公式，只需记住「3 个基础公式 + 1 条块大小万能链 + 10 秒口算三步法」，M3（VLSM/汇总）与 M4（ACL 反掩码）计算题全部秒杀。",
+  coreFormulas: [
+    {
+      name: "① 可用主机数公式",
+      formula: "可用主机数 = 2^(32 - n) - 2",
+      detail: "设前缀为 /n，主机位 h = 32 - n。减去的 2 个分别是：网络地址（主机位全 0）和直接广播地址（主机位全 1），二者均不可配给普通主机。"
+    },
+    {
+      name: "② 子网划分个数公式",
+      formula: "子网个数 = 2^s",
+      detail: "从原主机位向网络位借了 s 位，就切分出 2^s 个等大子网（如 /24 借 2 位变成 /26，可划出 2^2 = 4 个子网）。"
+    },
+    {
+      name: "③ 万能核心：块大小（步长）",
+      formula: "块大小 (Block) = 256 - 变化字节掩码",
+      detail: "背出 /24~/30 块大小每次减半：256 → 128 → 64 → 32 → 16 → 8 → 4。知道块大小后：子网掩码 = 256 - 块大小；ACL 反掩码 = 块大小 - 1；可用主机 = 块大小 - 2。"
+    }
+  ],
+  mentalSteps: [
+    "【第 1 步 · 定块大小】看前缀 /n：若在 /24~/30，变化字节在第 4 段，块大小 = 2^(32-n)（如 /26 → 2^6 = 64）；若在 /16~/23，变化字节挪到第 3 段，块大小 = 2^(24-n)（如 /22 → 2^2 = 4，第 3 段掩码 256-4=252，反掩码 0.0.3.255）。",
+    "【第 2 步 · 按步长切段】把变化字节按块大小倍数切开：0, Block, 2×Block, 3×Block... 找到目标 IP 所在的区间 [起点, 下一起点)。",
+    "【第 3 步 · 秒出四项参数】起点 = 网络地址（不能配主机）；下一起点减 1 = 广播地址（不能配主机）；中间 = 可用主机范围；ACL 反掩码 = Block - 1。",
+    "【路由精确汇总 2 条铁律】① 合并 2^k 个连续同长网段时，新掩码 = 原掩码 - k；② 起始网段号必须能被汇总后的块大小整除（如 10.24.0.0~3.0/24 起始 0 能被 4 整除 → 10.24.0.0/22；若为 10.24.2.0~5.0 则 2 不能被 4 整除，不能直接汇总为 /22）。"
+  ],
+  classicExamples: [
+    {
+      title: "常规必考：192.168.10.37/26",
+      ip: "192.168.10.37",
+      prefix: 26,
+      walkthrough: "块大小 = 64 → 切段 0 / 64 / 128 / 192 → 37 落在 [0, 64) → 网络地址 .0，广播 .63，可用 .1 ~ .62（62台），ACL 反掩码 0.0.0.63。"
+    },
+    {
+      title: "高频陷阱：172.16.10.32/27 能否配给主机？",
+      ip: "172.16.10.32",
+      prefix: 27,
+      walkthrough: "块大小 = 32 → 切段 0 / 32 / 64 / 96... → .32 正好是 32 的倍数，属于网络地址，绝对不能配给主机！"
+    },
+    {
+      title: "跨段 /22 汇总：10.24.2.5/22",
+      ip: "10.24.2.5",
+      prefix: 22,
+      walkthrough: "变化在第 3 段，24-22=2 → 第 3 段块大小 = 2^2 = 4 → 掩码 255.255.252.0，第 3 段切段 0 / 4 / 8 → 落在 [0, 4) → 网络号 10.24.0.0/22，广播 10.24.3.255，反掩码 0.0.3.255。"
+    }
   ]
 };
