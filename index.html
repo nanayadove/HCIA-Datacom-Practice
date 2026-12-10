@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>HCIA-Datacom V2.0 (H12-811) 交叉验证真题刷题与知识平台</title>
-  <meta name="description" content="免费开源的华为 HCIA-Datacom V2.0 (H12-811) 刷题与备考工作台：覆盖 8 大官方考纲模块、138 道经多源交叉核验的 5 大题型（单选/多选/判断/填空/拖拽）、全真模拟考、错题收藏本、知识图谱、子网计算器与全网题源可信度审计报告。" />
+  <meta name="description" content="免费开源的华为 HCIA-Datacom V2.0 (H12-811) 刷题与备考工作台：覆盖 8 大官方考纲模块、198 道经多源交叉核验真题（含华为官网 V2.0 全真 60 题模拟原卷 + 5 大官方题型）、全真模拟考、错题收藏本、全景知识图谱、子网公式与计算器及题源可信度审计报告。" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -42,17 +42,18 @@
         <div class="hero-content">
           <div class="hero-pills">
             <span class="pill pill-red">HCIA-Datacom V2.0 (2026现行)</span>
-            <span class="pill pill-blue">5大官方题型全覆盖</span>
-            <span class="pill pill-green">已剔除 V1.0 淘汰考点 & 修正全网勘误</span>
+            <span class="pill pill-green">已收录官网 V2.0 全真 60 题模拟原卷</span>
+            <span class="pill pill-blue">5大官方题型 · 共 198 题</span>
           </div>
           <h1>华为 HCIA 数通 (H12-811 V2.0) 免费刷题与知识平台</h1>
           <p class="hero-desc">
-            严格对齐华为 2026 现行 V2.0 考纲（V1.0 已于 2026-06-30 下线）。本库经华为官方大纲、RFC 协议规范及多源公开题库交叉核验，剔除 MPLS/SR/IPSec/RIP 等旧考纲废题与缺图残题，补全<strong>云山 OS、数据中心 Spine-Leaf/VXLAN/PFC、Python Paramiko、NETCONF/RESTCONF</strong> 等 V2.0 全新考点，并提供真实考场<strong>填空与交互拖拽题</strong>。
+            严格对齐华为 2026 现行 V2.0 考纲（V1.0 已于 2026-06-30 下线）。本库已完整收录<strong>华为人才在线 HCIA-Datacom V2.0 官网模拟考试全真 60 题原卷</strong>，并叠加 138 道经多源交叉核验的高频真题与 V2.0 新增题（<strong>云山 OS、数据中心 Spine-Leaf/Dragonfly/VXLAN/RDMA/PFC、Wi-Fi 7、Python Paramiko、NETCONF/RESTCONF</strong>），支持真实考场填空与交互拖拽题。
           </p>
           <div class="hero-cta">
             <button class="btn btn-primary" id="heroStartPractice">立即开始刷题</button>
-            <button class="btn btn-accent" id="heroStartExam">全真 60 题模拟考 (90分钟)</button>
-            <button class="btn btn-ghost" id="heroGoAudit">查看题源可信度与勘误报告</button>
+            <button class="btn btn-accent" id="heroOfficialMock">🏆 刷官网 60 题原卷</button>
+            <button class="btn btn-ghost" id="heroStartExam">全真模考大厅</button>
+            <button class="btn btn-ghost" id="heroGoAudit">题源可信度审计</button>
           </div>
         </div>
         <div class="hero-spec-box">
@@ -61,7 +62,7 @@
             <div class="spec-item"><span>考试时长</span><strong>90 分钟</strong></div>
             <div class="spec-item"><span>及格线</span><strong>600 / 1000</strong></div>
             <div class="spec-item"><span>实考题量</span><strong>约 60 题</strong></div>
-            <div class="spec-item"><span>本库核验题量</span><strong id="specTotalQuestions">138 题</strong></div>
+            <div class="spec-item"><span>本库核验题量</span><strong id="specTotalQuestions">198 题</strong></div>
           </div>
           <div class="spec-types" id="heroTypeDistribution"></div>
         </div>
@@ -70,7 +71,7 @@
       <div class="kpi-grid">
         <div class="kpi-card">
           <div class="kpi-label">累计刷题进度</div>
-          <div class="kpi-value"><span id="kpiAttempted">0</span> <small id="kpiTotalSmall">/ 138</small></div>
+          <div class="kpi-value"><span id="kpiAttempted">0</span> <small id="kpiTotalSmall">/ 198</small></div>
           <div class="progress-bar"><div class="progress-fill" id="kpiProgressFill"></div></div>
         </div>
         <div class="kpi-card">
@@ -129,11 +130,12 @@
             <span>筛选标签</span>
             <select id="filterTag">
               <option value="ALL">全部题目</option>
+              <option value="OFFICIAL_MOCK">🏆 仅看官网模拟原卷 (60题)</option>
               <option value="UNANSWERED">仅看未做</option>
               <option value="WRONG">仅看错题本</option>
               <option value="BOOKMARK">仅看收藏夹</option>
               <option value="V2NEW">仅看 V2.0 新增考点</option>
-              <option value="ERRATA">仅看全网勘误题</option>
+              <option value="ERRATA">仅看全网勘误/口径提示题</option>
             </select>
           </label>
           <label class="filter-group filter-search">
@@ -193,8 +195,20 @@
           <h2>HCIA-Datacom V2.0 (H12-811) 全真模拟考试</h2>
           <p class="muted">严格模拟华为 Pearson VUE 机考规则：满分 1000 分，600 分及以上通过；多选题、填空题、拖拽题均须完全正确方得分。交卷后自动生成八大模块诊断报告，并将错题自动归入错题本。</p>
           <div class="exam-mode-cards">
+            <div class="exam-mode-card official-featured">
+              <div class="badge badge-green">🏆 华为官网原卷 · 100% 还原</div>
+              <h3>官网 V2.0 模拟原卷（60 题 / 90 分钟）</h3>
+              <ul class="mini-list">
+                <li>严格按官网原卷 1–60 题顺序作答</li>
+                <li>判断 20 题（10 分/题 = 200 分）</li>
+                <li>单选 20 题（20 分/题 = 400 分）</li>
+                <li>多选 20 题（20 分/题 = 400 分）</li>
+                <li>八大模块配比精准对齐 V2.0 官方权重</li>
+              </ul>
+              <button class="btn btn-primary btn-block" id="btnStartOfficialExam">开始官网 60 题原卷模考</button>
+            </div>
             <div class="exam-mode-card">
-              <div class="badge badge-red">推荐 · 真实机考标准</div>
+              <div class="badge badge-red">随机抽卷 · 五题型全覆盖</div>
               <h3>标准全真模考（60 题 / 90 分钟）</h3>
               <ul class="mini-list">
                 <li>单选 22 题（15 分/题 = 330 分）</li>
@@ -203,7 +217,7 @@
                 <li>填空 6 题（15 分/题 = 90 分）</li>
                 <li>交互拖拽 3 题（33~34 分/题 = 100 分）</li>
               </ul>
-              <button class="btn btn-primary btn-block" id="btnStartFullExam">开始 60 题全真模考</button>
+              <button class="btn btn-accent btn-block" id="btnStartFullExam">开始 60 题随机全真模考</button>
             </div>
             <div class="exam-mode-card">
               <div class="badge badge-blue">碎片时间自测</div>
@@ -215,7 +229,7 @@
                 <li>填空 2 题（60 分/题 = 120 分）</li>
                 <li>交互拖拽 2 题（70 分/题 = 140 分）</li>
               </ul>
-              <button class="btn btn-accent btn-block" id="btnStartQuickExam">开始 20 题快速模考</button>
+              <button class="btn btn-ghost btn-block" id="btnStartQuickExam">开始 20 题快速模考</button>
             </div>
           </div>
         </div>
@@ -358,6 +372,7 @@
   <script src="./data/knowledge.js"></script>
   <script src="./data/questions_part1.js"></script>
   <script src="./data/questions_part2.js"></script>
+  <script src="./data/questions_official_mock.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>

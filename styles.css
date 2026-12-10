@@ -477,6 +477,10 @@ kbd {
   padding: 0.36rem 0.65rem;
   font-size: 0.78rem;
 }
+.q-trust-bar.trust-level-official {
+  background: linear-gradient(90deg, rgba(22, 163, 74, 0.12), rgba(29, 78, 216, 0.08));
+  border-color: rgba(22, 163, 74, 0.42);
+}
 .q-trust-bar.trust-level-s {
   background: var(--success-soft);
   border-color: var(--success-border);
@@ -502,6 +506,7 @@ kbd {
   align-items: center;
   gap: 0.25rem;
 }
+.q-trust-bar.trust-level-official .q-trust-badge { color: var(--success); }
 .q-trust-bar.trust-level-s .q-trust-badge { color: var(--success); }
 .q-trust-bar.trust-level-a .q-trust-badge { color: var(--accent); }
 .q-trust-bar.trust-level-b .q-trust-badge { color: var(--amber); }
@@ -892,7 +897,7 @@ kbd {
 .exam-hero { margin-bottom: 1rem; }
 .exam-mode-cards {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1rem;
   margin-top: 1rem;
 }
@@ -905,6 +910,11 @@ kbd {
   flex-direction: column;
   gap: 0.65rem;
 }
+.exam-mode-card.official-featured {
+  border-color: rgba(22, 163, 74, 0.48);
+  background: linear-gradient(180deg, rgba(22, 163, 74, 0.07), var(--surface-alt));
+}
+.exam-mode-card .btn-block { margin-top: auto; }
 .mini-list { margin: 0 0 0.5rem 1.1rem; padding: 0; font-size: 0.88rem; color: var(--text-secondary); }
 .mini-list li { margin-bottom: 0.25rem; }
 

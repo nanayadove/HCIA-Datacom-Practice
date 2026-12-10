@@ -17,11 +17,19 @@ loadBrowserScript("data/credibility.js", sandbox);
 loadBrowserScript("data/knowledge.js", sandbox);
 loadBrowserScript("data/questions_part1.js", sandbox);
 loadBrowserScript("data/questions_part2.js", sandbox);
+loadBrowserScript("data/questions_official_mock.js", sandbox);
 
-const { HCIA_CREDIBILITY, HCIA_MODULES, HCIA_CHEATSHEETS, HCIA_QUESTIONS_PART1, HCIA_QUESTIONS_PART2 } = sandbox.window;
+const {
+  HCIA_CREDIBILITY,
+  HCIA_MODULES,
+  HCIA_CHEATSHEETS,
+  HCIA_QUESTIONS_PART1,
+  HCIA_QUESTIONS_PART2,
+  HCIA_QUESTIONS_OFFICIAL_MOCK
+} = sandbox.window;
 
 const errors = [];
-const allQuestions = [...HCIA_QUESTIONS_PART1, ...HCIA_QUESTIONS_PART2];
+const allQuestions = [...HCIA_QUESTIONS_PART1, ...HCIA_QUESTIONS_PART2, ...HCIA_QUESTIONS_OFFICIAL_MOCK];
 
 // 1. Validate modules weight sum
 const totalWeight = HCIA_MODULES.reduce((acc, m) => acc + m.weight, 0);
@@ -101,7 +109,7 @@ for (const q of allQuestions) {
   }
 }
 
-// 3. Check official 60-question mock exam pool sufficiency
+// 3. Check official 60-question mock exam pool sufficiency & exact official paper integrity
 const mockSpec = { single: 22, multiple: 19, boolean: 10, fill: 6, drag: 3 };
 for (const [t, needed] of Object.entries(mockSpec)) {
   if (byType[t] < needed) {
@@ -109,8 +117,16 @@ for (const [t, needed] of Object.entries(mockSpec)) {
   }
 }
 
+if (HCIA_QUESTIONS_OFFICIAL_MOCK.length !== 60) {
+  errors.push(`Official mock paper has ${HCIA_QUESTIONS_OFFICIAL_MOCK.length} questions, expected 60`);
+}
+const officialTotalScore = HCIA_QUESTIONS_OFFICIAL_MOCK.reduce((acc, q) => acc + (q.type === "boolean" ? 10 : 20), 0);
+if (officialTotalScore !== 1000) {
+  errors.push(`Official mock paper score sums to ${officialTotalScore}, expected 1000`);
+}
+
 console.log("=== HCIA-Datacom V2.0 Bank Validation ===");
-console.log(`Total Questions : ${allQuestions.length}`);
+console.log(`Total Questions : ${allQuestions.length} (Official Mock: ${HCIA_QUESTIONS_OFFICIAL_MOCK.length})`);
 console.log("By Type         :", byType);
 console.log("By Module       :", byModule);
 console.log("Sources Audited :", HCIA_CREDIBILITY.sourcesEvaluated.length);

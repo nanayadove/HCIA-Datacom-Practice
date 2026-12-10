@@ -5,7 +5,8 @@
   const STORAGE_KEY = "hcia_datacom_v2_state_v1";
   const ALL_QUESTIONS = [
     ...(window.HCIA_QUESTIONS_PART1 || []),
-    ...(window.HCIA_QUESTIONS_PART2 || [])
+    ...(window.HCIA_QUESTIONS_PART2 || []),
+    ...(window.HCIA_QUESTIONS_OFFICIAL_MOCK || [])
   ];
   const MODULES = window.HCIA_MODULES || [];
   const CHEATSHEETS = window.HCIA_CHEATSHEETS || {};
@@ -354,6 +355,7 @@
     let list = ALL_QUESTIONS.filter(q => {
       if (mod !== "ALL" && q.module !== mod) return false;
       if (type !== "ALL" && q.type !== type) return false;
+      if (tag === "OFFICIAL_MOCK" && !q.isOfficialMock) return false;
       if (tag === "UNANSWERED" && state.attempts[q.id]) return false;
       if (tag === "WRONG" && !state.wrongIds.includes(q.id)) return false;
       if (tag === "BOOKMARK" && !state.bookmarks.includes(q.id)) return false;
@@ -382,7 +384,7 @@
       container.innerHTML = `
         <div style="text-align:center; padding: 2.5rem 1rem;">
           <h3>当前筛选条件下没有匹配的题目</h3>
-          <p class="muted">可以点击上方“重置筛选”恢复全部 138 道交叉核验题库。</p>
+          <p class="muted">可以点击上方“重置筛选”恢复全部 ${ALL_QUESTIONS.length} 道交叉核验题库。</p>
         </div>
       `;
       sheet.innerHTML = "";
@@ -452,6 +454,15 @@
   // ==================== Credibility & Knowledge Deep-Link Helpers ====================
   function getQuestionCredibility(q) {
     const basis = q.sourceTrust || "官方考纲与协议规范交叉核验";
+    if (q.isOfficialMock) {
+      return {
+        score: 99,
+        grade: "S+级",
+        level: "official",
+        label: q.errataNote ? "官网原卷 · 含口径提示" : "华为官网V2.0模拟原卷",
+        basis
+      };
+    }
     if (q.errataNote) {
       return { score: 97, grade: "S级", level: "s", label: "交叉勘误修正", basis };
     }
@@ -517,18 +528,18 @@
       if (/nat|napt|easy ip|nat server/.test(text)) add(3);
       if (picks.length === 0) add(0);
     } else if (q.module === "M5") {
-      if (/pfc|802\.1qbb|反压|无损|rocev2/.test(text)) add(3);
+      if (/pfc|802\.1qbb|反压|无损|rocev2|rdma|ecn/.test(text)) add(3);
       if (/m-lag|堆叠|istack|css/.test(text)) add(2);
-      if (/智算|通算|大模型|并行训练/.test(text)) add(0);
+      if (/智算|通算|大模型|并行训练|dragonfly/.test(text)) add(0);
       if (picks.length === 0 || /dcn|spine-leaf|vxlan|vni|tor|leaf/.test(text)) add(1);
     } else if (q.module === "M6") {
-      if (/wpa2|psk|aes|vap|安全模板|ssid模板/.test(text)) add(3);
+      if (/wpa|sae|psk|aes|vap|安全模板|ssid模板/.test(text)) add(3);
       if (/capwap|5246|5247|option 43|上线流程|发现/.test(text)) add(2);
-      if (/直接转发|隧道转发|旁挂|直连|fat ap|fit ap|瘦 ap/.test(text)) add(1);
-      if (picks.length === 0 || /wi-fi|802\.11|2\.4ghz|5ghz|信道/.test(text)) add(0);
+      if (/直接转发|隧道转发|旁挂|直连|fat ap|fit ap|瘦 ap|leader ap/.test(text)) add(1);
+      if (picks.length === 0 || /wi-fi|802\.11|2\.4ghz|5ghz|6 ghz|6g|320 mhz|信道/.test(text)) add(0);
     } else if (q.module === "M7") {
-      if (/paramiko|python|telnetlib|sshclient|invoke_shell/.test(text)) add(1);
-      if (/排障|故障|分而治之|ping|tracert|无法.*通/.test(text)) add(2);
+      if (/paramiko|python|telnetlib|sshclient|invoke_shell|解释型|标识符/.test(text)) add(1);
+      if (/排障|故障|分而治之|ping|tracert|无法.*通|失败/.test(text)) add(2);
       if (picks.length === 0 || /snmp|netconf|restconf|yang|nce|830/.test(text)) add(0);
     } else if (q.module === "M8") {
       if (/核心层|汇聚层|接入层|扁平二层|三层分层/.test(text)) add(0);
@@ -693,8 +704,11 @@
           <span class="badge badge-slate" style="font-family:var(--font-mono)">#${ctx.index + 1} / ${ctx.total} · ${q.id}</span>
           <span class="badge ${tMeta.badge}">${tMeta.label}</span>
           <span class="badge badge-slate">${q.module} ${escapeHtml(mod ? mod.name : "")}</span>
-          ${q.v2Tag ? `<span class="badge ${q.v2Tag.includes("新增") ? "badge-red" : "badge-green"}">${escapeHtml(q.v2Tag)}</span>` : ""}
-          ${q.errataNote ? `<span class="badge badge-amber">⚠️ 全网勘误</span>` : ""}
+          ${q.isOfficialMock ? `<span class="badge badge-green">🏆 官网原卷 第${q.officialNo}题</span>` : ""}
+          ${q.isOfficialMock
+            ? (q.v2Tag && q.v2Tag.includes("新增") ? `<span class="badge badge-red">V2.0新增</span>` : "")
+            : (q.v2Tag ? `<span class="badge ${q.v2Tag.includes("新增") ? "badge-red" : "badge-green"}">${escapeHtml(q.v2Tag)}</span>` : "")}
+          ${q.errataNote ? `<span class="badge badge-amber">${q.isOfficialMock ? "⚠️ 考场口径" : "⚠️ 全网勘误"}</span>` : ""}
           ${ctx.points ? `<span class="badge badge-blue">${ctx.points} 分</span>` : ""}
         </div>
         <div class="q-actions">
@@ -1093,40 +1107,58 @@
   }
 
   // ==================== 3. Mock Exam Engine ====================
-  function buildExamPaper(isFull) {
-    const spec = isFull
-      ? {
-          modeLabel: "标准全真模考（60题 / 90分钟）",
-          durationSec: 90 * 60,
-          plan: [
-            { type: "single", count: 22, points: Array(22).fill(15) },
-            { type: "multiple", count: 19, points: Array(19).fill(20) },
-            { type: "boolean", count: 10, points: Array(10).fill(10) },
-            { type: "fill", count: 6, points: Array(6).fill(15) },
-            { type: "drag", count: 3, points: [34, 33, 33] }
-          ]
-        }
-      : {
-          modeLabel: "快速冲刺模考（20题 / 30分钟）",
-          durationSec: 30 * 60,
-          plan: [
-            { type: "single", count: 8, points: Array(8).fill(40) },
-            { type: "multiple", count: 5, points: Array(5).fill(60) },
-            { type: "boolean", count: 3, points: Array(3).fill(40) },
-            { type: "fill", count: 2, points: Array(2).fill(60) },
-            { type: "drag", count: 2, points: [70, 70] }
-          ]
-        };
-
+  function buildExamPaper(mode) {
+    const normalizedMode = mode === true ? "full" : mode === false ? "quick" : mode;
     const questions = [];
     const points = [];
-    for (const block of spec.plan) {
-      const pool = shuffleArray(ALL_QUESTIONS.filter(q => q.type === block.type));
-      const picked = pool.slice(0, block.count);
-      picked.forEach((q, idx) => {
+    let modeLabel = "";
+    let durationSec = 90 * 60;
+
+    if (normalizedMode === "official") {
+      modeLabel = "官网 V2.0 模拟原卷（60题 / 90分钟）";
+      durationSec = 90 * 60;
+      const officialQs = ALL_QUESTIONS
+        .filter(q => q.isOfficialMock)
+        .sort((a, b) => (a.officialNo || 0) - (b.officialNo || 0));
+      officialQs.forEach(q => {
         questions.push(q);
-        points.push(block.points[idx]);
+        points.push(q.type === "boolean" ? 10 : 20);
       });
+    } else {
+      const spec = normalizedMode === "full"
+        ? {
+            modeLabel: "标准全真模考（60题 / 90分钟）",
+            durationSec: 90 * 60,
+            plan: [
+              { type: "single", count: 22, points: Array(22).fill(15) },
+              { type: "multiple", count: 19, points: Array(19).fill(20) },
+              { type: "boolean", count: 10, points: Array(10).fill(10) },
+              { type: "fill", count: 6, points: Array(6).fill(15) },
+              { type: "drag", count: 3, points: [34, 33, 33] }
+            ]
+          }
+        : {
+            modeLabel: "快速冲刺模考（20题 / 30分钟）",
+            durationSec: 30 * 60,
+            plan: [
+              { type: "single", count: 8, points: Array(8).fill(40) },
+              { type: "multiple", count: 5, points: Array(5).fill(60) },
+              { type: "boolean", count: 3, points: Array(3).fill(40) },
+              { type: "fill", count: 2, points: Array(2).fill(60) },
+              { type: "drag", count: 2, points: [70, 70] }
+            ]
+          };
+
+      modeLabel = spec.modeLabel;
+      durationSec = spec.durationSec;
+      for (const block of spec.plan) {
+        const pool = shuffleArray(ALL_QUESTIONS.filter(q => q.type === block.type));
+        const picked = pool.slice(0, block.count);
+        picked.forEach((q, idx) => {
+          questions.push(q);
+          points.push(block.points[idx]);
+        });
+      }
     }
 
     const answers = {};
@@ -1143,8 +1175,8 @@
     });
 
     return {
-      modeLabel: spec.modeLabel,
-      durationSec: spec.durationSec,
+      modeLabel,
+      durationSec,
       questions,
       points,
       answers,
@@ -1152,14 +1184,14 @@
       flagged: new Set(),
       currentIndex: 0,
       startedAt: Date.now(),
-      endTime: Date.now() + spec.durationSec * 1000,
+      endTime: Date.now() + durationSec * 1000,
       timerId: null
     };
   }
 
-  function startMockExam(isFull) {
+  function startMockExam(mode) {
     if (activeExam && activeExam.timerId) clearInterval(activeExam.timerId);
-    activeExam = buildExamPaper(isFull);
+    activeExam = buildExamPaper(mode);
     selectedMatchCard = null;
 
     document.getElementById("examLobby").classList.add("hidden");
@@ -2260,6 +2292,16 @@
 
     // Overview CTAs
     document.getElementById("heroStartPractice").addEventListener("click", () => switchTab("practice"));
+    document.getElementById("heroOfficialMock").addEventListener("click", () => {
+      document.getElementById("filterModule").value = "ALL";
+      document.getElementById("filterType").value = "ALL";
+      document.getElementById("filterTag").value = "OFFICIAL_MOCK";
+      document.getElementById("filterKeyword").value = "";
+      shuffleMode = false;
+      document.getElementById("toggleShuffle").checked = false;
+      rebuildPracticeQueue(0);
+      switchTab("practice");
+    });
     document.getElementById("heroStartExam").addEventListener("click", () => switchTab("exam"));
     document.getElementById("heroGoAudit").addEventListener("click", () => switchTab("audit"));
     document.getElementById("kpiWrongCard").addEventListener("click", () => {
@@ -2306,8 +2348,9 @@
     });
 
     // Exam controls
-    document.getElementById("btnStartFullExam").addEventListener("click", () => startMockExam(true));
-    document.getElementById("btnStartQuickExam").addEventListener("click", () => startMockExam(false));
+    document.getElementById("btnStartOfficialExam").addEventListener("click", () => startMockExam("official"));
+    document.getElementById("btnStartFullExam").addEventListener("click", () => startMockExam("full"));
+    document.getElementById("btnStartQuickExam").addEventListener("click", () => startMockExam("quick"));
     document.getElementById("btnExamPrev").addEventListener("click", () => {
       if (activeExam && activeExam.currentIndex > 0) { activeExam.currentIndex--; selectedMatchCard = null; renderExamQuestion(); }
     });

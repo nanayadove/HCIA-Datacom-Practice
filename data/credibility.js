@@ -19,13 +19,13 @@ window.HCIA_CREDIBILITY = {
   },
   sourcesEvaluated: [
     {
-      name: "华为人才在线 (Huawei Talent) 官方模拟测试 & V2.0 考试大纲",
+      name: "华为人才在线 (Huawei Talent) V2.0 官方模拟考试原卷（已完整收录 60 题）& 官方考纲",
       url: "https://e.huawei.com/cn/talent/portal/#/",
       trustScore: 99,
-      grade: "S 级（官方权威基准）",
-      coverage: "V2.0 全新考纲 100% 对齐，提供官方在线样题测试（需华为账号登录）",
-      risks: "官方仅开放少量体验样题，不公开完整历年真题库，需结合第三方题库扩充题量。",
-      verdict: "作为所有考点范围、V1.0→V2.0 删减边界及标准术语的唯一最终裁决基准。"
+      grade: "S+ 级（官方权威基准 · 全真原卷）",
+      coverage: "已完整收录华为官方 HCIA-Datacom V2.0 模拟考试全真 60 题原卷（判断 20 题 + 单选 20 题 + 多选 20 题，编号 OM01–OM60），八大模块题量分布精准对齐 10%/20%/25%/15%/5%/10%/10%/5% 官方权重。",
+      risks: "官网模拟卷不包含填空与拖拽交互题型；个别概念表述遵循华为教材口径（如 OM18 将 Java 与 Python 均归入解释型语言）。",
+      verdict: "作为本库最高可信度（99% S+）的官方核心基准卷，支持在“全真模考”大厅一键按原卷 1–60 题作答，并由本库补充填空/拖拽题覆盖完整机考题型。"
     },
     {
       name: "思博网络 (SPOTO) H12-811 公开历年真题库",
@@ -97,6 +97,12 @@ window.HCIA_CREDIBILITY = {
       wrongInWild: "旧题库默认所有华为设备敲入命令回车即立即生效",
       verifiedAnswer: "V2.0 必须区分立即生效与两阶段生效（`commit`）",
       reason: "V2.0 考纲用新一代 **YunShan OS（云山操作系统）** 替代了老旧 VRP 章节。云山 OS / 新一代设备默认采用**两阶段生效模式**：修改配置后提示符由 `[~HUAWEI]` 变为 `[*HUAWEI]`，配置暂存于候选配置库，必须执行 `commit` 才下发运行库；若需传统回车即生效，需使用 `system-view immediately`。"
+    },
+    {
+      title: "口径提示 #5：官网模拟原卷第 18 题（OM18）「Java 和 Python 都属于解释型语言」",
+      wrongInWild: "有开发经验的考生容易按严格编译原理（Java 需 javac 编译为字节码）误选“错误”",
+      verifiedAnswer: "华为 H12-811 V2.0 官方模拟原卷标准答案为 正确（TRUE）",
+      reason: "华为 HCIA-Datacom V2.0 官方教材与模拟题库将依赖虚拟机/解释器运行（无需提前编译为特定平台原生机器码）的 Python 与 Java 均归类为解释型语言。本库保留官方原卷答案并添加醒目口径提示，避免实考失分。"
     }
   ],
   retiredV1Topics: [
